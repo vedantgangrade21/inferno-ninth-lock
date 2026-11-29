@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INFERNO: THE NINTH LOCK</title>
+<style>
+  :root { --gold:#e8c26a; --ember:#ff7a2a; --blood:#b3121c; --ink:#0a0607; --bone:#e9dcc4; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#000; overflow:hidden; color:var(--bone); font-family:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif; user-select:none; }
+  #wrap { position:absolute; inset:0; margin:auto; width:100vw; height:56.25vw; max-height:100vh; max-width:177.78vh; }
+  #c { width:100%; height:100%; image-rendering:pixelated; image-rendering:crisp-edges; display:block; background:#000; cursor:crosshair; }
+  #hud { position:absolute; inset:0; pointer-events:auto; display:none; }
+  #hud * { pointer-events:none; }
+  #cross { position:absolute; left:50%; top:50%; width:14px; height:14px; margin:-7px; }
+  #cross:before,#cross:after { content:""; position:absolute; background:rgba(255,220,170,.8); }
+  #cross:before { left:6px; top:0; width:2px; height:14px; } #cross:after { top:6px; left:0; height:2px; width:14px; }
+  #vig { position:absolute; inset:0; opacity:0; background:radial-gradient(ellipse at center, transparent 45%, rgba(180,0,0,.75) 100%); }
+  .bar { position:absolute; bottom:2.2%; display:flex; flex-direction:column; gap:4px; text-shadow:0 2px 3px #000; }
+  #lb { left:2%; } #rb { right:2%; align-items:flex-end; }
+  #hpn { font-size:clamp(20px,3.4vw,44px); font-weight:bold; color:#ffd9c0; line-height:1; }
+  #hpw { width:clamp(120px,18vw,240px); height:10px; background:rgba(0,0,0,.6); border:1px solid #5a1a14; }
+  #hpb { height:100%; background:linear-gradient(90deg,#6a0a0e,#e0341e); width:100%; transition:width .15s; }
+  #abil { font-size:clamp(10px,1.1vw,14px); color:#c9b48a; } #abil b { color:#ffe2a0; } #abil i { color:#776; font-style:normal; }
+  #am { font-size:clamp(20px,3.4vw,44px); font-weight:bold; color:#ffd9a0; line-height:1; }
+  #wn { font-size:clamp(11px,1.3vw,16px); color:var(--gold); letter-spacing:.06em; }
+  #wl span { display:inline-block; width:1.5em; text-align:center; color:#3a2a22; font-size:clamp(10px,1.1vw,14px); }
+  #wl span.has { color:#9a8460; } #wl span.on { color:#fff1c8; border-bottom:2px solid var(--ember); }
+  #top { position:absolute; top:2%; left:2%; text-shadow:0 2px 3px #000; }
+  #circ { font-size:clamp(10px,1.1vw,14px); letter-spacing:.25em; color:#b39a72; }
+  #obj { font-size:clamp(12px,1.4vw,18px); color:#f0e0c0; margin-top:4px; }
+  #locks { margin-top:6px; letter-spacing:.2em; font-size:clamp(11px,1.3vw,16px); color:#3a2a22; }
+  #locks .got { color:var(--gold); text-shadow:0 0 8px #ffb030; } #locks .cur { color:#8a6a40; }
+  #msg { position:absolute; left:0; right:0; top:62%; text-align:center; font-size:clamp(13px,1.6vw,20px); color:#ffe8c8; text-shadow:0 2px 4px #000; opacity:0; transition:opacity .4s; padding:0 10%; }
+  #bossbar { position:absolute; top:3%; left:50%; transform:translateX(-50%); width:44%; text-align:center; opacity:0; transition:opacity .4s; }
+  #bossbar.show { opacity:1; }
+  #bbn { font-size:clamp(12px,1.5vw,19px); letter-spacing:.12em; color:#ffd8b0; text-shadow:0 2px 4px #000; font-variant:small-caps; }
+  #bbw { height:9px; margin-top:4px; background:rgba(0,0,0,.7); border:1px solid #6a2a10; }
+  #bbf { height:100%; background:linear-gradient(90deg,#7a1004,#ff6a1a,#ffd06a); width:100%; transition:width .1s; }
+  #card { position:absolute; left:0; right:0; top:24%; text-align:center; opacity:0; text-shadow:0 3px 8px #000; padding:0 8%; }
+  #card.show { animation:card 6s ease forwards; }
+  @keyframes card { 0%{opacity:0; transform:scale(1.08);} 10%{opacity:1; transform:scale(1);} 80%{opacity:1;} 100%{opacity:0;} }
+  #card .cn { font-size:clamp(22px,3.6vw,48px); color:#ffdfae; letter-spacing:.08em; font-variant:small-caps; }
+  #card .ct { font-size:clamp(11px,1.3vw,16px); color:#c79a5a; letter-spacing:.3em; text-transform:uppercase; margin-top:4px; }
+  #card .cl { font-size:clamp(13px,1.6vw,20px); color:#f1e4cf; font-style:italic; margin-top:14px; }
+  #lore { position:absolute; left:2%; top:20%; width:min(34%,380px); background:linear-gradient(180deg,rgba(30,20,12,.92),rgba(14,8,6,.92)); border:1px solid #6a5030; padding:14px 16px; opacity:0; transform:translateX(-20px); transition:all .5s; }
+  #lore.show { opacity:1; transform:none; }
+  #lore .ls { color:var(--gold); font-size:clamp(10px,1.1vw,13px); letter-spacing:.15em; text-transform:uppercase; }
+  #lore .lt { margin-top:8px; font-size:clamp(12px,1.3vw,16px); line-height:1.45; font-style:italic; }
+  #lore .lh { margin-top:8px; font-size:11px; color:#8a7458; }
+  #mm { position:absolute; right:2%; top:2%; border:1px solid #4a3020; image-rendering:pixelated; width:clamp(90px,11vw,140px); }
+  #mm.big { width:clamp(220px,30vw,400px); }
+  #fps { position:absolute; left:50%; bottom:1%; transform:translateX(-50%); font:11px monospace; color:#9a8; }
+
+  #ov { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:radial-gradient(ellipse at center, rgba(10,4,4,.86), rgba(0,0,0,.97)); overflow:auto; }
+  #ov.show { display:flex; } #ov.clear { background:radial-gradient(ellipse at center, rgba(0,0,0,.25), rgba(0,0,0,.85)); }
+  #ov button { font:inherit; font-size:clamp(14px,1.5vw,19px); color:#f0dcc0; background:linear-gradient(180deg,rgba(60,22,14,.85),rgba(26,10,8,.9)); border:1px solid #7a4a28; padding:.55em 1.4em; margin:.3em; cursor:pointer; letter-spacing:.06em; min-width:14em; transition:all .15s; }
+  #ov button:hover { color:#fff; border-color:var(--gold); box-shadow:0 0 18px rgba(255,140,40,.35); }
+  #ov button.opt { min-width:0; padding:.35em .8em; font-size:clamp(12px,1.2vw,15px); }
+  #ov button.opt.on { border-color:var(--gold); color:#fff3d0; background:linear-gradient(180deg,#7a3a14,#3a1608); }
+  .menu { display:flex; flex-direction:column; align-items:center; margin-top:2em; }
+  .title { text-align:center; }
+  .logo { font-size:clamp(48px,10vw,140px); letter-spacing:.18em; color:#ffcf8a; text-shadow:0 0 30px rgba(255,90,20,.7), 0 4px 0 #3a0a04; line-height:1; animation:flick 4s infinite; }
+  .logo2 { font-size:clamp(14px,2.2vw,30px); letter-spacing:.6em; color:#c79a5a; margin-top:.4em; }
+  @keyframes flick { 0%,100%{opacity:1} 47%{opacity:1} 48%{opacity:.82} 50%{opacity:1} 73%{opacity:.9} 74%{opacity:1} }
+  .disc { margin-top:2.5em; font-size:clamp(10px,1vw,13px); color:#7a6a58; font-style:italic; max-width:40em; margin-left:auto; margin-right:auto; }
+  .ends { margin-top:1em; color:var(--gold); font-size:13px; letter-spacing:.1em; }
+  .story { max-width:min(46em,86%); text-align:center; padding:3em 0; }
+  .story p, .story button, .story .reward, .story .stats, .story .choices, .story .credits, .story .menu { opacity:0; animation:fadeIn 1.2s ease forwards; }
+  @keyframes fadeIn { from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;} }
+  .story p { font-size:clamp(15px,1.7vw,22px); line-height:1.6; margin:1.1em 0; }
+  .story .num { letter-spacing:.5em; color:#b38a5a; font-size:clamp(11px,1.2vw,15px); }
+  .story .cname, .pause .cname, .codex .cname, .settings .cname { font-size:clamp(30px,5vw,68px); color:#ffd59a; text-shadow:0 0 20px rgba(255,90,20,.5); font-variant:small-caps; letter-spacing:.06em; }
+  .story .csub, .pause .sub, .codex .sub { color:#c79a5a; letter-spacing:.2em; font-size:clamp(11px,1.2vw,15px); text-transform:uppercase; }
+  .story.intro p { font-style:italic; color:#e8d6ba; }
+  .story .reward { margin:1.4em auto; padding:1em; border:1px solid #7a5a30; background:rgba(40,24,10,.6); max-width:30em; font-size:clamp(13px,1.4vw,17px); }
+  .story .reward b { color:var(--gold); font-size:1.2em; }
+  .story .stats { color:#9a8466; font-size:13px; margin-bottom:1em; letter-spacing:.08em; }
+  .story .dim, .settings .dim { color:#8a7a66; font-size:clamp(12px,1.2vw,15px); font-style:italic; }
+  .story.final p { font-style:italic; }
+  .story .choices { display:flex; flex-direction:column; align-items:center; margin-top:1.5em; }
+  .story .epi { color:var(--gold); font-style:italic; }
+  .story .credits { margin:2em 0 1em; letter-spacing:.3em; color:#c79a5a; font-size:14px; line-height:2; }
+  .story .credits span { letter-spacing:.02em; font-style:italic; color:#7a6a58; font-size:12px; }
+  .story.dead .cname { color:#ff6a50; }
+  .pause, .settings { text-align:center; }
+  .codex { width:min(60em,90%); text-align:center; padding:2em 0; }
+  .codex .cl { text-align:left; margin:1.5em 0; }
+  .codex .cc { margin-bottom:1.2em; } .codex .ch { color:var(--gold); letter-spacing:.2em; text-transform:uppercase; font-size:13px; border-bottom:1px solid #4a3020; padding-bottom:3px; margin-bottom:6px; }
+  .codex .ce { font-size:clamp(12px,1.25vw,15px); line-height:1.45; margin:6px 0 10px; font-style:italic; } .codex .ce b { font-style:normal; color:#d8b880; font-size:.85em; letter-spacing:.08em; }
+  .codex .ce.lk { color:#4a3a30; }
+  .settings .row { display:flex; align-items:center; justify-content:center; gap:.4em; margin:.7em 0; flex-wrap:wrap; }
+  .settings label { width:13em; text-align:right; margin-right:1em; color:#d8c0a0; }
+  .settings input[type=range] { width:14em; accent-color:#d06a20; }
+  table.ctl { margin:1.5em auto; border-collapse:collapse; } table.ctl td { padding:.35em 1.2em; border-bottom:1px solid #3a2418; font-size:clamp(13px,1.3vw,16px); } table.ctl td:first-child { color:var(--gold); text-align:right; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="hud">
+    <div id="vig"></div>
+    <div id="cross"></div>
+    <div id="top"><div id="circ"></div><div id="obj"></div><div id="locks"></div></div>
+    <div id="bossbar"><div id="bbn"></div><div id="bbw"><div id="bbf"></div></div></div>
+    <canvas id="mm"></canvas>
+    <div id="card"></div>
+    <div id="lore"></div>
+    <div id="msg"></div>
+    <div class="bar" id="lb"><div id="hpn">100</div><div id="hpw"><div id="hpb"></div></div><div id="abil"></div></div>
+    <div class="bar" id="rb"><div id="am">∞</div><div id="wn"></div><div id="wl"></div></div>
+    <div id="fps"></div>
+  </div>
+  <div id="ov"></div>
+</div>
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
