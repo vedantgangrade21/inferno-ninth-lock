@@ -333,23 +333,29 @@ function fireWeapon(L) {
   L.enemies.forEach(e => { if (e.state === 'idle' && !e.dead && Math.hypot(e.x - P.x, e.y - P.y) < 9) wake(L, e); });
   if (W.kind === 'hit') {
     for (let k = 0; k < W.pel; k++) {
-      const ang = P.a + (Math.random() - .5) * 2 * W.spread;
-      const wd = rayDist(L, P.x, P.y, ang), dx = Math.cos(ang), dy = Math.sin(ang);
+      const ang = P.a + (Math.random() - .5) * 2 * W.spread, tp = Math.tan(aimPitch() + (Math.random() - .5) * 2 * W.spread);
+      const wd = Math.min(rayDist(L, P.x, P.y, ang), flatLimit(tp)), dx = Math.cos(ang), dy = Math.sin(ang);
       let best = null, bd = wd;
-      for (const e of L.enemies) { if (e.dead) continue; const sx = e.x - P.x, sy = e.y - P.y, dep = sx * dx + sy * dy; if (dep <= 0 || dep >= bd) continue; const lat = Math.abs(-sx * dy + sy * dx); if (lat < e.r + .08) { bd = dep; best = e; } }
-      const hx = P.x + dx * (bd - .05), hy = P.y + dy * (bd - .05);
-      if (best) { damageEnemy(L, best, W.dmg); puff(L, hx, hy, [255, 60, 40], 3, .45, 1, .3, .2); }
-      else puff(L, hx, hy, W.col, 2, .5, .6, .25, .15);
+      for (const e of L.enemies) { if (e.dead) continue; const sx = e.x - P.x, sy = e.y - P.y, dep = sx * dx + sy * dy; if (dep <= 0 || dep >= bd) continue; const lat = Math.abs(-sx * dy + sy * dx); if (lat < e.r + .08 && hitsHeight(e, .5 + tp * dep, .12)) { bd = dep; best = e; } }
+      const hx = P.x + dx * (bd - .05), hy = P.y + dy * (bd - .05), hz = clamp(.5 + tp * (bd - .05), .02, .98);
+      if (best) { damageEnemy(L, best, W.dmg); puff(L, hx, hy, [255, 60, 40], 3, hz, 1, .3, .2); }
+      else puff(L, hx, hy, W.col, 2, hz, .6, .25, .15);
     }
   } else if (W.kind === 'proj') {
-    L.projs.push({ x: P.x + Math.cos(P.a) * .3, y: P.y + Math.sin(P.a) * .3, vx: Math.cos(P.a) * 11, vy: Math.sin(P.a) * 11, z: .4, r: .15, from: 'p', dmg: W.dmg, aoe: W.aoe, life: 4, img: ART.glow(W.col), scale: .45 });
+    const pp = aimPitch(), cp = Math.cos(pp);
+    L.projs.push({ x: P.x + Math.cos(P.a) * .3, y: P.y + Math.sin(P.a) * .3, vx: Math.cos(P.a) * 11 * cp, vy: Math.sin(P.a) * 11 * cp, z: .4, vz: Math.sin(pp) * 11, r: .15, from: 'p', dmg: W.dmg, aoe: W.aoe, life: 4, img: ART.glow(W.col), scale: .45 });
   } else if (W.kind === 'beam') {
-    const wd = rayDist(L, P.x, P.y, P.a), dx = Math.cos(P.a), dy = Math.sin(P.a);
-    for (const e of L.enemies) { if (e.dead) continue; const sx = e.x - P.x, sy = e.y - P.y, dep = sx * dx + sy * dy; if (dep <= 0 || dep > wd) continue; if (Math.abs(-sx * dy + sy * dx) < e.r + .25) damageEnemy(L, e, W.dmg); }
-    for (let d = .5; d < wd; d += .35) L.parts.push({ x: P.x + dx * d, y: P.y + dy * d, z: .42, vx: 0, vy: 0, vz: 0, life: .35, img: ART.glow(W.col), scale: .3, add: 1 });
+    const tp = Math.tan(aimPitch()), wd = Math.min(rayDist(L, P.x, P.y, P.a), flatLimit(tp)), dx = Math.cos(P.a), dy = Math.sin(P.a);
+    for (const e of L.enemies) { if (e.dead) continue; const sx = e.x - P.x, sy = e.y - P.y, dep = sx * dx + sy * dy; if (dep <= 0 || dep > wd) continue; if (Math.abs(-sx * dy + sy * dx) < e.r + .25 && hitsHeight(e, .5 + tp * dep, .3)) damageEnemy(L, e, W.dmg); }
+    for (let d = .5; d < wd; d += .35) L.parts.push({ x: P.x + dx * d, y: P.y + dy * d, z: .42 + tp * d, vx: 0, vy: 0, vz: 0, life: .35, img: ART.glow(W.col), scale: .3, add: 1 });
     G.flash = .6;
   }
 }
+// 3D aim: the software renderer can't show steep pitch, so it aims within the range it draws
+function aimPitch() { return (typeof GLR !== 'undefined' && GLR && !glFail) ? P.pitch : clamp(P.pitch, -.36, .36); }
+// horizontal distance at which a ray from eye height (.5) meets the floor or ceiling
+function flatLimit(tp) { return Math.abs(tp) < 1e-4 ? 1e9 : .5 / Math.abs(tp); }
+function hitsHeight(e, h, tol) { return h >= e.z - tol && h <= e.z + e.scale * .9 + tol; }
 function autoSwitch() { for (let i = WEAPONS.length - 1; i >= 0; i--) if (PROF.w[i] && hasAmmo(i)) { P.w = i; return; } P.w = 0; }
 function hasAmmo(i) { const W = WEAPONS[i]; return !W.ammo || P.ammo[W.ammo] >= (W.use || 1); }
 function nova(L) {
@@ -468,8 +474,8 @@ function update(dt) {
   // --- player movement
   const fw = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), st = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0);
   P.a += mouseDX * SET.sens * .00045; mouseDX = 0;
-  P.pitch = clamp(P.pitch - mouseDY * SET.sens * .0009, -.36, .36); mouseDY = 0;
-  if (K.PageUp) P.pitch = Math.min(.36, P.pitch + 1.2 * dt); if (K.PageDown) P.pitch = Math.max(-.36, P.pitch - 1.2 * dt); if (K.End) P.pitch = 0;
+  P.pitch = clamp(P.pitch - mouseDY * SET.sens * .00045, -1.5, 1.5); mouseDY = 0;
+  if (K.PageUp) P.pitch = Math.min(1.5, P.pitch + 1.8 * dt); if (K.PageDown) P.pitch = Math.max(-1.5, P.pitch - 1.8 * dt); if (K.End) P.pitch = 0;
   if (K.ArrowLeft) P.a -= 2.6 * dt; if (K.ArrowRight) P.a += 2.6 * dt;
   let mx = Math.cos(P.a) * fw - Math.sin(P.a) * st, my = Math.sin(P.a) * fw + Math.cos(P.a) * st; const ml = Math.hypot(mx, my);
   if (ml > 0) { mx /= ml; my /= ml; }
@@ -497,12 +503,12 @@ function update(dt) {
   for (const p of L.projs) {
     if (p.dead) continue;
     if (p.homing) { const ta = Math.atan2(P.y - p.y, P.x - p.x); let ca = Math.atan2(p.vy, p.vx); ca += clamp(wrapA(ta - ca), -p.homing * dt, p.homing * dt); const s = Math.hypot(p.vx, p.vy); p.vx = Math.cos(ca) * s; p.vy = Math.sin(ca) * s; }
-    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-    if (solidAt(L, p.x, p.y) || p.life <= 0) { p.dead = true; if (p.aoe) explode(L, p); else puff(L, p.x - p.vx * dt, p.y - p.vy * dt, p.from === 'e' ? L.C.pal.proj : [255, 200, 120], 3, p.z, 1, .3, .18); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.vz) p.z += p.vz * dt;
+    if (solidAt(L, p.x, p.y) || p.life <= 0 || (p.vz && (p.z < 0 || p.z > 1))) { if (p.vz) p.z = clamp(p.z, .05, .95); p.dead = true; if (p.aoe) explode(L, p); else puff(L, p.x - p.vx * dt, p.y - p.vy * dt, p.from === 'e' ? L.C.pal.proj : [255, 200, 120], 3, p.z, 1, .3, .18); continue; }
     if (p.from === 'e') { if (Math.hypot(p.x - P.x, p.y - P.y) < .26 + p.r) { p.dead = true; hurtPlayer(p.dmg); } }
     else for (const e of L.enemies) {
       if (e.dead || (p.hitSet && p.hitSet.has(e))) continue;
-      if (Math.hypot(p.x - e.x, p.y - e.y) < e.r + p.r) { if (p.aoe) { p.dead = true; explode(L, p); } else { damageEnemy(L, e, p.dmg); if (p.pierce) p.hitSet.add(e); else p.dead = true; } if (p.dead) break; }
+      if (Math.hypot(p.x - e.x, p.y - e.y) < e.r + p.r && (!p.vz || hitsHeight(e, p.z, .25))) { if (p.aoe) { p.dead = true; explode(L, p); } else { damageEnemy(L, e, p.dmg); if (p.pierce) p.hitSet.add(e); else p.dead = true; } if (p.dead) break; }
     }
   }
   if (L.projs.length > 60) L.projs = L.projs.filter(p => !p.dead);
@@ -547,14 +553,44 @@ function pickup(L, it) {
 }
 
 // ---------------------------------------------------------------- renderer
+function collectSprites(L, add, isGL) {
+  const A = L.art;
+  const tt = G.t;
+  for (const d of L.decor) {
+    if (d.type === 'brazier') add(d, A.brazier[((tt * 6 + d.x) | 0) & 1], .65, 0, 1);
+    else if (d.type === 'remains') add(d, A.remains, d.scale || .6, 0, 0);
+    else if (d.type === 'bones') add(d, A.bones, .5, 0, 0);
+    else if (d.type === 'statue') add(d, A.statue, 1.15, 0, 0);
+  }
+  for (const e of L.enemies) {
+    if (e.dead) continue;
+    const f = (e.wind > 0 || e.chargeT > 0 || e.spiralT > 0) ? 2 : (((e.anim * 4) | 0) & 1);
+    add(e, e.frames[f], e.scale, e.z, e.flash > 0 ? 4 : 0);
+    if (e.tier && (e.wind > 0 || e.spiralT > 0 || e.chargeT > 0)) add(e, ART.glow(e.B.look.eye), e.scale * 1.1, e.z, 3, .15);
+  }
+  for (const it of L.items) {
+    const img = ART[it.type], bob = Math.sin(tt * 3 + it.x) * .05;
+    if (it.type === 'lock') { add(it, ART.glow([255, 220, 120]), 1.4, -.2 + bob, 3); add(it, img, .6, .25 + bob, 1); }
+    else if (it.type === 'lore') { add(it, ART.glow([255, 230, 160]), .7, .1 + bob, 3); add(it, img, .4, .15 + bob, 1); }
+    else add(it, img, .3, .05 + bob, 1);
+  }
+  if (!isGL) for (const m of L.marks) { add(m, ART.mark, m.r * 1.4 * (1 + Math.max(0, m.t) * .2), -m.r * .55, 1); if (m.t < .4) add(m, ART.glow([255, 120, 40]), m.r, 0, 3); }
+  for (const p of L.projs) if (!p.dead) add(p, p.img, p.scale, p.z - p.scale * .5, 3);
+  for (const p of L.parts) add(p, p.img, p.scale * Math.min(1, p.life * 3), p.z, 3);
+}
 const SPRL = [];
+let glFail = false;
 function render(camOverride) {
+  if (typeof GLR !== 'undefined' && GLR && !glFail) {
+    try { GLR.draw(G.L, { title: G.state === 'title' || !!camOverride }); cv.style.background = 'transparent'; ctx.clearRect(0, 0, RW, RH); if (G.state !== 'title' && !camOverride) drawViewmodel(); return; }
+    catch (err) { console.error('WebGL renderer failed, using software renderer', err); glFail = true; $('g').style.display = 'none'; cv.style.background = '#000'; }
+  }
   const L = G.L, W = RW, H = RH, buf = BUF, map = L.map, MW = L.MW, MH = L.MH, A = L.art, T = A.tex;
   const fog = L.C.pal.fog, fr = fog[0], fg = fog[1], fb = fog[2];
   const fogD = L.C.fogD + G.flash * 2;
   const pa = P.a + (G.shake ? (Math.random() - .5) * G.shake * .05 : 0);
   const dx = Math.cos(pa), dy = Math.sin(pa), plx = -dy * FOVK, ply = dx * FOVK;
-  const hz = ((H >> 1) + (camOverride || G.state === 'title' ? 0 : P.pitch * H) + (P.bobY || 0) + (G.shake ? (Math.random() - .5) * G.shake * 8 : 0)) | 0;
+  const hz = ((H >> 1) + (camOverride || G.state === 'title' ? 0 : clamp(P.pitch, -.36, .36) * H) + (P.bobY || 0) + (G.shake ? (Math.random() - .5) * G.shake * 8 : 0)) | 0;
   const px = P.x, py = P.y, lb = G.flash * .25;
   const LM = L.light, LR = LM.r, LG = LM.g, LBl = LM.b, LLW = LM.LW, LN = LM.N, fk = 1 + Math.sin(G.t * 11) * .06 + Math.sin(G.t * 23.7) * .04;
   const lit = (x, y) => { if (x < 0 || y < 0) return -1; const i = ((y * LS) | 0) * LLW + ((x * LS) | 0); return i < LN ? i : -1; };
@@ -598,28 +634,7 @@ function render(camOverride) {
   // sprites
   const list = SPRL; list.length = 0;
   const add = (o, img, scale, z, flags, bias = 0) => { const sx = o.x - px, sy = o.y - py, dep = sx * dx + sy * dy + bias; if (dep < .12 || dep > 24) return; list.push({ dep, lat: -sx * dy + sy * dx, img, scale, z, emis: flags & 1, add: flags & 2, flash: flags & 4, li: lit(o.x, o.y) }); };
-  const tt = G.t;
-  for (const d of L.decor) {
-    if (d.type === 'brazier') add(d, A.brazier[((tt * 6 + d.x) | 0) & 1], .65, 0, 1);
-    else if (d.type === 'remains') add(d, A.remains, d.scale || .6, 0, 0);
-    else if (d.type === 'bones') add(d, A.bones, .5, 0, 0);
-    else if (d.type === 'statue') add(d, A.statue, 1.15, 0, 0);
-  }
-  for (const e of L.enemies) {
-    if (e.dead) continue;
-    const f = (e.wind > 0 || e.chargeT > 0 || e.spiralT > 0) ? 2 : (((e.anim * 4) | 0) & 1);
-    add(e, e.frames[f], e.scale, e.z, e.flash > 0 ? 4 : 0);
-    if (e.tier && (e.wind > 0 || e.spiralT > 0 || e.chargeT > 0)) add(e, ART.glow(e.B.look.eye), e.scale * 1.1, e.z, 3, .15);
-  }
-  for (const it of L.items) {
-    const img = ART[it.type], bob = Math.sin(tt * 3 + it.x) * .05;
-    if (it.type === 'lock') { add(it, ART.glow([255, 220, 120]), 1.4, -.2 + bob, 3); add(it, img, .6, .25 + bob, 1); }
-    else if (it.type === 'lore') { add(it, ART.glow([255, 230, 160]), .7, .1 + bob, 3); add(it, img, .4, .15 + bob, 1); }
-    else add(it, img, .3, .05 + bob, 1);
-  }
-  for (const m of L.marks) { add(m, ART.mark, m.r * 1.4 * (1 + Math.max(0, m.t) * .2), -m.r * .55, 1); if (m.t < .4) add(m, ART.glow([255, 120, 40]), m.r, 0, 3); }
-  for (const p of L.projs) if (!p.dead) add(p, p.img, p.scale, p.z - p.scale * .5, 3);
-  for (const p of L.parts) add(p, p.img, p.scale * Math.min(1, p.life * 3), p.z, 3);
+  collectSprites(L, add, false);
   list.sort((a, b) => b.dep - a.dep);
   const half = W / 2;
   for (const s of list) {
@@ -645,7 +660,10 @@ function render(camOverride) {
   }
   ctx.putImageData(IMG, 0, 0);
   if (G.state === 'title' || camOverride) return;
-  // viewmodel
+  drawViewmodel();
+}
+function drawViewmodel() {
+  const W = RW, H = RH;
   const vm = ART.vm[P.w], vw = W * .42, vh = vw * vm.h / vm.w;
   const bx = W * .64 - vw * .5 + Math.cos(P.bobP * .5) * (SET.bob ? W * .012 : 0), by = H - vh + Math.abs(Math.sin(P.bobP * .5)) * (SET.bob ? H * .02 : 0) + P.kick * H * .05 + H * .02;
   if (P.muzzle > 0) { ctx.globalCompositeOperation = 'lighter'; const g = ART.glow(WEAPONS[P.w].col); ctx.drawImage(g.cv, bx + vw * .53 - W * .08, by - W * .04, W * .16, W * .16); ctx.globalCompositeOperation = 'source-over'; }
