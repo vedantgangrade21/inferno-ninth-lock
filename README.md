@@ -8,7 +8,7 @@ A Dantean inferno reconstructed from biblical imagery, apocryphal traditions, cl
 
 Open `index.html` in a browser and click to capture the mouse. No build step, no assets, no internet needed.
 
-- **WASD** move, **mouse** look, **click** fire, **1-5** weapons
+- **WASD** move, **mouse** look (including up/down; PgUp/PgDn/End also work), **click** fire, **1-5** weapons
 - **Shift** dash, **Q** Wrath Nova (unlocked as you progress)
 - **Tab** minimap, **Esc / P** pause; walk over gold tablets to read lore
 

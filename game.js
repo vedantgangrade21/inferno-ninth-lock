@@ -93,8 +93,8 @@ const circleArt = ci => ARTC[ci] || (ARTC[ci] = buildCircleArt(CIRCLES[ci], ci))
 
 // ---------------------------------------------------------------- game state
 const G = { state: 'title', L: null, t: 0, msgT: 0, flash: 0, shake: 0 };
-const P = { x: 0, y: 0, a: 0, hp: 100, maxHp: 100, w: 0, cd: 0, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, iframe: 0, novaCd: 0, bobP: 0, bobY: 0, kick: 0, muzzle: 0, god: 0, ammo: { ash: 0, ember: 0, star: 0, soul: 0 } };
-const K = {}; let mouseDown = false, mouseDX = 0;
+const P = { x: 0, y: 0, a: 0, hp: 100, maxHp: 100, w: 0, cd: 0, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, iframe: 0, novaCd: 0, bobP: 0, bobY: 0, pitch: 0, kick: 0, muzzle: 0, god: 0, ammo: { ash: 0, ember: 0, star: 0, soul: 0 } };
+const K = {}; let mouseDown = false, mouseDX = 0, mouseDY = 0;
 
 const ARCH = {
   shade: { hp: 34, spd: 1.75, r: .3, dmg: 11, melee: 1, range: .95, cd: 1.0, scale: .85, z: 0 },
@@ -103,11 +103,11 @@ const ARCH = {
   brute: { hp: 125, spd: 1.1, r: .42, dmg: 17, melee: 1, range: 1.25, cd: 1.6, scale: 1.15, z: 0, slam: 1 }
 };
 const WEAPONS = [
-  { name: 'Ember Palm', ammo: null, rate: .3, dmg: 14, pel: 1, spread: .012, kind: 'hit', snd: 'w0', col: [255, 140, 40] },
-  { name: 'Brimstone Scatter', ammo: 'ash', rate: .85, dmg: 9, pel: 8, spread: .1, kind: 'hit', snd: 'w1', col: [255, 100, 30] },
-  { name: "Seraph's Thorn", ammo: 'ember', rate: .085, dmg: 8, pel: 1, spread: .035, kind: 'hit', snd: 'w2', col: [255, 230, 140] },
-  { name: 'Fallen Star', ammo: 'star', rate: .9, dmg: 95, kind: 'proj', aoe: 2.3, snd: 'w3', col: [255, 210, 90] },
-  { name: 'Morning Star', ammo: 'soul', use: 3, rate: 1.1, dmg: 80, kind: 'beam', snd: 'w4', col: [210, 235, 255] }
+  { name: 'Ember Palm', ammo: null, rate: .32, dmg: 10, pel: 1, spread: .012, kind: 'hit', snd: 'w0', col: [255, 140, 40] },
+  { name: 'Brimstone Scatter', ammo: 'ash', rate: .85, dmg: 6, pel: 8, spread: .1, kind: 'hit', snd: 'w1', col: [255, 100, 30] },
+  { name: "Seraph's Thorn", ammo: 'ember', rate: .09, dmg: 6, pel: 1, spread: .035, kind: 'hit', snd: 'w2', col: [255, 230, 140] },
+  { name: 'Fallen Star', ammo: 'star', rate: .9, dmg: 70, kind: 'proj', aoe: 2.3, snd: 'w3', col: [255, 210, 90] },
+  { name: 'Morning Star', ammo: 'soul', use: 3, rate: 1.1, dmg: 58, kind: 'beam', snd: 'w4', col: [210, 235, 255] }
 ];
 const AMMOMAX = { ash: 50, ember: 250, star: 20, soul: 30 };
 
@@ -207,7 +207,30 @@ function populate(L) {
   [[1.5, 1.5], [11.5, 1.5], [1.5, 11.5], [11.5, 11.5]].forEach(([dx, dy], i) => { L.items.push({ x: b.x + dx, y: b.y + dy, type: i < 2 ? 'heart' : pickupType(rng, true) }); L.decor.push({ x: b.x + dx + (dx < 6 ? -1 : 1) * .6, y: b.y + dy, type: 'brazier' }); });
   [[6.5, .8], [.8, 6.5], [12.2, 6.5], [6.5, 12.2]].forEach(([dx, dy]) => L.decor.push({ x: b.x + dx, y: b.y + dy, type: 'statue' }));
   spawnEnemy(L, C.boss.kind, b.x + 6.5, b.y + 6.5, C.boss, 2, b);
-  L.total = L.enemies.length;
+  L.total = L.enemies.length; P.pitch = 0;
+  buildLight(L);
+}
+// baked light: warm pools around braziers and lore tablets (LS sub-cells per tile)
+const LS = 4;
+function buildLight(L) {
+  const MW = L.MW, MH = L.MH, LW = MW * LS, N = LW * MH * LS, R = new Float32Array(N), Gc = new Float32Array(N), B = new Float32Array(N);
+  const srcs = [];
+  const ac = L.C.pal.acc, mx = Math.max(...ac), fc = ac.map(v => .25 + .75 * v / mx);
+  L.decor.forEach(d => { if (d.type === 'brazier') srcs.push([d.x, d.y, 5.5, fc[0], fc[1], fc[2], 1.6]); });
+  L.items.forEach(i => { if (i.type === 'lore') srcs.push([i.x, i.y, 3, 1.0, .85, .5, .7]); });
+  for (const [sx, sy, rad, cr, cg, cb, k] of srcs) {
+    const tx0 = Math.max(0, (sx - rad) | 0), tx1 = Math.min(MW - 1, (sx + rad) | 0), ty0 = Math.max(0, (sy - rad) | 0), ty1 = Math.min(MH - 1, (sy + rad) | 0);
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      if (L.map[ty * MW + tx] !== 0 || !los(L, sx, sy, tx + .5, ty + .5)) continue;
+      for (let j = 0; j < LS; j++) for (let i = 0; i < LS; i++) {
+        const x = tx + (i + .5) / LS, y = ty + (j + .5) / LS, d = Math.hypot(x - sx, y - sy); if (d >= rad) continue;
+        const f = (1 - d / rad) ** 2 * k, o = (ty * LS + j) * LW + tx * LS + i; R[o] += cr * f; Gc[o] += cg * f; B[o] += cb * f;
+      }
+    }
+  }
+  // one soft blur pass so tile-visibility edges don't step
+  const blur = a => { const o = new Float32Array(N), H = MH * LS; for (let y = 1; y < H - 1; y++) for (let x = 1; x < LW - 1; x++) { const i = y * LW + x; o[i] = (a[i] * 4 + a[i - 1] + a[i + 1] + a[i - LW] + a[i + LW]) / 8; } return o; };
+  L.light = { r: blur(R), g: blur(Gc), b: blur(B), LW, N };
 }
 function pickupType(rng, ammoOnly) {
   const opts = ammoOnly ? [] : ['heart', 'heart', 'heart'];
@@ -445,6 +468,8 @@ function update(dt) {
   // --- player movement
   const fw = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), st = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0);
   P.a += mouseDX * SET.sens * .00045; mouseDX = 0;
+  P.pitch = clamp(P.pitch - mouseDY * SET.sens * .0009, -.36, .36); mouseDY = 0;
+  if (K.PageUp) P.pitch = Math.min(.36, P.pitch + 1.2 * dt); if (K.PageDown) P.pitch = Math.max(-.36, P.pitch - 1.2 * dt); if (K.End) P.pitch = 0;
   if (K.ArrowLeft) P.a -= 2.6 * dt; if (K.ArrowRight) P.a += 2.6 * dt;
   let mx = Math.cos(P.a) * fw - Math.sin(P.a) * st, my = Math.sin(P.a) * fw + Math.cos(P.a) * st; const ml = Math.hypot(mx, my);
   if (ml > 0) { mx /= ml; my /= ml; }
@@ -529,8 +554,10 @@ function render(camOverride) {
   const fogD = L.C.fogD + G.flash * 2;
   const pa = P.a + (G.shake ? (Math.random() - .5) * G.shake * .05 : 0);
   const dx = Math.cos(pa), dy = Math.sin(pa), plx = -dy * FOVK, ply = dx * FOVK;
-  const hz = ((H >> 1) + (P.bobY || 0) + (G.shake ? (Math.random() - .5) * G.shake * 8 : 0)) | 0;
+  const hz = ((H >> 1) + (camOverride || G.state === 'title' ? 0 : P.pitch * H) + (P.bobY || 0) + (G.shake ? (Math.random() - .5) * G.shake * 8 : 0)) | 0;
   const px = P.x, py = P.y, lb = G.flash * .25;
+  const LM = L.light, LR = LM.r, LG = LM.g, LBl = LM.b, LLW = LM.LW, LN = LM.N, fk = 1 + Math.sin(G.t * 11) * .06 + Math.sin(G.t * 23.7) * .04;
+  const lit = (x, y) => { if (x < 0 || y < 0) return -1; const i = ((y * LS) | 0) * LLW + ((x * LS) | 0); return i < LN ? i : -1; };
   // floor + ceiling
   const rx0 = dx - plx, ry0 = dy - ply, rx1 = dx + plx, ry1 = dy + ply, FT = A.floor, CT = A.ceil;
   for (let y = 0; y < H; y++) {
@@ -539,10 +566,11 @@ function render(camOverride) {
     const rd = (H * .5) / p, sx = rd * (rx1 - rx0) / W, sy = rd * (ry1 - ry0) / W;
     let fx = px + rd * rx0, fy = py + rd * ry0;
     let t = 1.1 - rd / fogD + lb; t = t < 0 ? 0 : t > 1 ? 1 : t; if (!isF) t *= .75;
-    const tex = isF ? FT : CT, it = 1 - t, fR = fr * it, fG = fg * it, fB = fb * it;
+    const tex = isF ? FT : CT, it = 1 - t, fR = fr * it, fG = fg * it, fB = fb * it, lmul = isF ? 1 : .55;
     for (let x = 0; x < W; x++) {
-      const c = tex[(((fy * 64) | 0) & 63) * 64 + (((fx * 64) | 0) & 63)];
-      buf[row + x] = 0xff000000 | ((((c >> 16) & 255) * t + fB) << 16) | ((((c >> 8) & 255) * t + fG) << 8) | ((c & 255) * t + fR);
+      const c = tex[(((fy * 64) | 0) & 63) * 64 + (((fx * 64) | 0) & 63)], li = lit(fx, fy);
+      if (li < 0 || LR[li] < .01) buf[row + x] = 0xff000000 | ((((c >> 16) & 255) * t + fB) << 16) | ((((c >> 8) & 255) * t + fG) << 8) | ((c & 255) * t + fR);
+      else { const lw = (.35 + .65 * t) * fk * lmul; let r = (c & 255) * (t + LR[li] * lw) + fR, g = ((c >> 8) & 255) * (t + LG[li] * lw) + fG, b = ((c >> 16) & 255) * (t + LBl[li] * lw) + fB; buf[row + x] = 0xff000000 | ((b > 255 ? 255 : b) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r); }
       fx += sx; fy += sy;
     }
   }
@@ -563,12 +591,13 @@ function render(camOverride) {
     let tp = (ys - hz + lh / 2) * step;
     let t = 1.1 - pd / fogD + lb; t = t < 0 ? 0 : t > 1 ? 1 : t; if (side) t *= .8;
     if (tile === 9) t = Math.max(t, .7 + Math.sin(G.t * 4) * .15);
-    const it = 1 - t, fR = fr * it, fG = fg * it, fB = fb * it;
-    for (let y = ys; y <= ye; y++) { const c = tex[((tp | 0) & 63) * 64 + tx]; tp += step; buf[y * W + x] = 0xff000000 | ((((c >> 16) & 255) * t + fB) << 16) | ((((c >> 8) & 255) * t + fG) << 8) | ((c & 255) * t + fR); }
+    const it = 1 - t, fR = fr * it, fG = fg * it, fB = fb * it, li = lit(px + rdx * (pd - .03), py + rdy * (pd - .03));
+    const lw = (.35 + .65 * t) * fk * (side ? .8 : 1), kR = t + (li < 0 ? 0 : LR[li] * lw), kG = t + (li < 0 ? 0 : LG[li] * lw), kB = t + (li < 0 ? 0 : LBl[li] * lw);
+    for (let y = ys; y <= ye; y++) { const c = tex[((tp | 0) & 63) * 64 + tx], ao = tp > 52 ? 1 - (tp - 52) * .028 : tp < 4 ? .8 + tp * .05 : 1; tp += step; let r = (c & 255) * kR * ao + fR, g = ((c >> 8) & 255) * kG * ao + fG, b = ((c >> 16) & 255) * kB * ao + fB; buf[y * W + x] = 0xff000000 | ((b > 255 ? 255 : b) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r); }
   }
   // sprites
   const list = SPRL; list.length = 0;
-  const add = (o, img, scale, z, flags, bias = 0) => { const sx = o.x - px, sy = o.y - py, dep = sx * dx + sy * dy + bias; if (dep < .12 || dep > 24) return; list.push({ dep, lat: -sx * dy + sy * dx, img, scale, z, emis: flags & 1, add: flags & 2, flash: flags & 4 }); };
+  const add = (o, img, scale, z, flags, bias = 0) => { const sx = o.x - px, sy = o.y - py, dep = sx * dx + sy * dy + bias; if (dep < .12 || dep > 24) return; list.push({ dep, lat: -sx * dy + sy * dx, img, scale, z, emis: flags & 1, add: flags & 2, flash: flags & 4, li: lit(o.x, o.y) }); };
   const tt = G.t;
   for (const d of L.decor) {
     if (d.type === 'brazier') add(d, A.brazier[((tt * 6 + d.x) | 0) & 1], .65, 0, 1);
@@ -600,6 +629,7 @@ function render(camOverride) {
     const x0 = Math.max(0, left | 0), x1 = Math.min(W - 1, (scrX + sw / 2) | 0); if (x1 < 0 || x0 >= W) continue;
     const yA = Math.max(0, top | 0), yB = Math.min(H - 1, bottom | 0);
     let t = s.emis ? 1 : 1.1 - dep / fogD + lb; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const lw = s.emis || s.li < 0 ? 0 : (.35 + .65 * t) * fk, kR = t + (lw ? LR[s.li] * lw : 0), kG = t + (lw ? LG[s.li] * lw : 0), kB = t + (lw ? LBl[s.li] * lw : 0);
     const it = 1 - t, fR = fr * it, fG = fg * it, fB = fb * it, d = img.d, iw = img.w, ih = img.h, kx = iw / sw, ky = ih / sh;
     for (let x = x0; x <= x1; x++) {
       if (dep >= ZB[x]) continue; const tx = ((x - left) * kx) | 0; if (tx < 0 || tx >= iw) continue;
@@ -609,7 +639,7 @@ function render(camOverride) {
         if (s.add) { if (a < 6) continue; const k = a / 255, dc = buf[o]; const r = (dc & 255) + (c & 255) * k, g = ((dc >> 8) & 255) + ((c >> 8) & 255) * k, b = ((dc >> 16) & 255) + ((c >> 16) & 255) * k; buf[o] = 0xff000000 | ((b > 255 ? 255 : b) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r); continue; }
         if (a < 128) continue;
         if (s.flash) { buf[o] = 0xffe0f0ff; continue; }
-        buf[o] = 0xff000000 | ((((c >> 16) & 255) * t + fB) << 16) | ((((c >> 8) & 255) * t + fG) << 8) | ((c & 255) * t + fR);
+        { const r = (c & 255) * kR + fR, g = ((c >> 8) & 255) * kG + fG, b = ((c >> 16) & 255) * kB + fB; buf[o] = 0xff000000 | ((b > 255 ? 255 : b) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r); }
       }
     }
   }
@@ -762,7 +792,7 @@ function settings(back) {
 }
 function controls(back) {
   screen(`<div class="settings"><div class="cname">Controls</div><table class="ctl">
-  <tr><td>W A S D / Arrows</td><td>Move · turn</td></tr><tr><td>Mouse</td><td>Look (click the screen to capture)</td></tr>
+  <tr><td>W A S D / Arrows</td><td>Move · turn</td></tr><tr><td>Mouse</td><td>Look around and up/down (click the screen to capture)</td></tr><tr><td>PgUp / PgDn · End</td><td>Look up / down · recentre view</td></tr>
   <tr><td>Left click</td><td>Fire</td></tr><tr><td>1 – 5 / Wheel</td><td>Change weapon</td></tr>
   <tr><td>Shift</td><td>Dash (after the Second Lock)</td></tr><tr><td>Q</td><td>Wrath Nova (after the Fifth Lock)</td></tr>
   <tr><td>Tab</td><td>Map: small / large / off</td></tr><tr><td>Esc / P</td><td>Pause</td></tr></table>
@@ -807,7 +837,7 @@ addEventListener('keyup', e => { K[e.code] = false; });
 addEventListener('blur', () => { for (const k in K) K[k] = false; mouseDown = false; });
 cv.addEventListener('mousedown', e => { auInit(); if (G.state === 'play') { if (!document.pointerLockElement) lockPointer(); else if (e.button === 0) mouseDown = true; } });
 addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; });
-addEventListener('mousemove', e => { if (document.pointerLockElement === cv) mouseDX += e.movementX; });
+addEventListener('mousemove', e => { if (document.pointerLockElement === cv) { mouseDX += e.movementX; mouseDY += e.movementY; } });
 addEventListener('wheel', e => { if (G.state !== 'play') return; const dir = e.deltaY > 0 ? 1 : -1; for (let k = 1; k <= 5; k++) { const i = (P.w + dir * k + 50) % 5; if (PROF.w[i]) { P.w = i; break; } } });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.state === 'play') pause(); });
 $('hud').addEventListener('mousedown', () => { if (G.state === 'play' && !document.pointerLockElement) lockPointer(); });
