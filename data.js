@@ -97,7 +97,7 @@ const CIRCLES = [
     {name:'The Swollen Deacon', title:'Warden of the Third Seal', kind:'shade', hp:520, scale:1.6, spd:1.4,
      look:{body:[100,96,60],trim:[220,210,150],eye:[190,240,80],horns:1}, atk:['homing','mark'], atk2:['homing','mark','fan'], cd:2.0, pspd:5}
   ],
-  boss:{name:'The Three-Throated Hunger', title:'Hound of the Rain-Gate', kind:'boss', hp:1650, scale:2.1, spd:2.0,
+  boss:{name:'The Three-Throated Hunger', title:'Hound of the Rain-Gate', kind:'hound', hp:1650, scale:1.75, spd:2.0,
      look:{body:[96,84,56],trim:[220,200,140],eye:[220,255,80],faces:3,horns:1,eyes:2,tail:1},
      atk:['charge','fan','summon'], atk2:['nova','charge','spiral','fan'], cd:1.9, pspd:5.2,
      intro:`"Three mouths. One for what you were. One for what you are. One for what you will become. All of them starving."`,
@@ -278,25 +278,22 @@ const FINAL_SPEECH = [
   `"Now you see it. Nine Locks. Nine circles. One prison. And it was never built to hold the damned in."`,
   `"It holds something out. Or under. Or up. Heaven says I am your pride. Hell says I am your purpose. I say I am only what you become if you stay."`,
   `"I was you, once. Or you will be me. The ice makes it difficult to tell the difference between a memory and a prophecy."`,
-  `"The Ninth Lock is in your hand. Choose what it opens."`
+  `"The Ninth Lock is in your hand. The throne behind me is empty, and the road above is open. Rule what Heaven threw away, or climb back to the ones who threw you. Choose."`
 ];
 
 const ENDINGS = [
-  {key:'warden', choice:'Take the Throne of Ice', title:'THE WARDEN', text:[
-    `You set the Nine Locks into the ice and sit where he sat. The cold enters you gently, like an old friend who has been waiting at the door.`,
-    `Far above, the Seraphic Record is amended once more: "He was proud to the end." Below, the Infernal Charter is amended too: "He came home."`,
-    `Both entries are true. Neither of them is the truth.`,
-    `Ages later, a bright young angel falls through the dark, remembering nothing, and you begin, patiently, to wear his future.`]},
-  {key:'unlocked', choice:'Shatter the Nine Locks', title:'THE UNLOCKED', text:[
-    `The Locks break with the sound of a long-held breath let go. Hell does not end. It opens.`,
-    `Whatever was kept beneath the lowest place rises past you, vast and quiet, and you cannot tell whether it is a judgement, a mercy, or simply something that wanted to see the sky.`,
-    `Heaven sends no word. Perhaps the lie was necessary. Perhaps it was only convenient.`,
-    `You will never know which. You will have to live with not knowing, which may have been the very thing the lie was protecting you from.`]},
-  {key:'star', choice:'Climb toward the stars', title:'THE MORNING STAR', text:[
-    `You leave the Locks with the frozen one and climb the long passage through the centre of the world, up and up, until the stars appear: small, and enormous.`,
-    `You do not know if you are escaping your punishment or abandoning your post.`,
-    `Behind you, a voice in the ice says thank you, or curses you. The cold makes it hard to tell the difference.`,
-    `For the first time since the war, you look up. No one tells you whether you are allowed.`]}
+  {key:'throne', choice:'Take the throne &mdash; become the Lord of Hell', title:'THE LORD OF HELL', text:[
+    `You set the Nine Locks into the ice and sit where he sat. The circles feel it at once: every gate, every wind, every river turns a little, the way a field of flowers turns toward the sun.`,
+    `The Wardens kneel. The Magistrate unrolls a fresh ledger with your name at the top. The Charter was right, it seems. You were made for this chair. It fits you far too well.`,
+    `Far above, the Seraphic Record is amended once more: "He was proud to the end." Below, the Infernal Charter is amended too: "He came home." Both entries are true. Neither of them is the truth.`,
+    `You rule well, and justly, and forever. Some nights you wonder whether a ruler of Hell is its king or only its most important prisoner.`,
+    `Ages later, a bright young angel falls through the dark, remembering nothing. You watch him land, and you begin, patiently, to wait.`]},
+  {key:'heaven', choice:'Leave the Locks &mdash; return to Heaven', title:'THE RETURN', text:[
+    `You lay the Nine Locks on the ice beside the frozen one and turn your back on the throne. Behind you, Hell holds its breath.`,
+    `The long passage climbs through the centre of the world, up and up, until the dark thins to grey, and the grey to gold, and the stars appear: small, and enormous.`,
+    `The gates of Heaven open before you knock. No one stops you. No one welcomes you either. The choirs fall silent, and in the silence you hear a page of the Record being quietly rewritten.`,
+    `Some of the faces you pass are glad. Some are afraid. One, you are almost certain, looks relieved that the throne below is empty, and then, a moment later, worried about who will fill it.`,
+    `You are home. You do not know if you were forgiven, or only needed. For the first time since the war, you look up, and no one tells you whether you are allowed.`]}
 ];
 
 const EPILOGUE = `Was it pride? Was it obedience? Was the Fall a crime, or a sacrifice, and who decided which word to write down?`;

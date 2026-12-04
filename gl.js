@@ -26,7 +26,7 @@ const GLR = (() => {
     uniform mat4 uMVP; varying vec3 vW; varying vec2 vUV, vLUV; varying float vTile; varying vec3 vShade;
     void main() { vW = aPos; vUV = aUV; vLUV = aLUV; vTile = aTile; vShade = aShade; gl_Position = uMVP * vec4(aPos, 1.0); }`, `
     precision mediump float;
-    uniform sampler2D uAtlas, uLM; uniform float uGate; ${FOGFN}
+    uniform sampler2D uAtlas, uLM; uniform float uGate, uWH; ${FOGFN}
     varying vec3 vW; varying vec2 vUV, vLUV; varying float vTile; varying vec3 vShade;
     void main() {
       vec2 f = clamp(fract(vUV), 0.002, 0.998);
@@ -36,7 +36,7 @@ const GLR = (() => {
       vec3 L = texture2D(uLM, vLUV).rgb * uLMS;
       float lw = (0.35 + 0.65 * t) * uFk * vShade.y;
       float ao = 1.0;
-      if (vShade.z > 0.5) { float v = vUV.y * 64.0; ao = v > 52.0 ? 1.0 - (v - 52.0) * 0.028 : v < 4.0 ? 0.8 + v * 0.05 : 1.0; }
+      if (vShade.z > 0.5) { float v = vUV.y * 64.0, vb = uWH * 64.0 - 12.0; ao = v > vb ? 1.0 - (v - vb) * 0.028 : v < 4.0 ? 0.8 + v * 0.05 : 1.0; }
       gl_FragColor = vec4(min(c * (t + L * lw) * ao + uFog * (1.0 - t), 1.0), 1.0);
     }`);
 
@@ -102,12 +102,12 @@ const GLR = (() => {
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       if (map[y * MW + x] !== 0) continue;
       q([[x, 0, y, x, y, x, y], [x + 1, 0, y, x + 1, y, x + 1, y], [x + 1, 0, y + 1, x + 1, y + 1, x + 1, y + 1], [x, 0, y + 1, x, y + 1, x, y + 1]], FLOOR, 1, 1, 0);
-      q([[x, 1, y, x, y, x, y], [x, 1, y + 1, x, y + 1, x, y + 1], [x + 1, 1, y + 1, x + 1, y + 1, x + 1, y + 1], [x + 1, 1, y, x + 1, y, x + 1, y]], CEIL, .75, .55, 0);
-      let t;
-      if ((t = sol(x + 1, y))) q([[x + 1, 1, y, 0, 0, x + 1 - o, y], [x + 1, 1, y + 1, 1, 0, x + 1 - o, y + 1], [x + 1, 0, y + 1, 1, 1, x + 1 - o, y + 1], [x + 1, 0, y, 0, 1, x + 1 - o, y]], slot(t), 1, 1, 1);
-      if ((t = sol(x - 1, y))) q([[x, 1, y + 1, 0, 0, x + o, y + 1], [x, 1, y, 1, 0, x + o, y], [x, 0, y, 1, 1, x + o, y], [x, 0, y + 1, 0, 1, x + o, y + 1]], slot(t), 1, 1, 1);
-      if ((t = sol(x, y + 1))) q([[x + 1, 1, y + 1, 0, 0, x + 1, y + 1 - o], [x, 1, y + 1, 1, 0, x, y + 1 - o], [x, 0, y + 1, 1, 1, x, y + 1 - o], [x + 1, 0, y + 1, 0, 1, x + 1, y + 1 - o]], slot(t), .8, .8, 1);
-      if ((t = sol(x, y - 1))) q([[x, 1, y, 0, 0, x, y + o], [x + 1, 1, y, 1, 0, x + 1, y + o], [x + 1, 0, y, 1, 1, x + 1, y + o], [x, 0, y, 0, 1, x, y + o]], slot(t), .8, .8, 1);
+      q([[x, WALLH, y, x, y, x, y], [x, WALLH, y + 1, x, y + 1, x, y + 1], [x + 1, WALLH, y + 1, x + 1, y + 1, x + 1, y + 1], [x + 1, WALLH, y, x + 1, y, x + 1, y]], CEIL, .75, .55, 0);
+      let t; const Hh = WALLH;
+      if ((t = sol(x + 1, y))) q([[x + 1, Hh, y, 0, 0, x + 1 - o, y], [x + 1, Hh, y + 1, 1, 0, x + 1 - o, y + 1], [x + 1, 0, y + 1, 1, Hh, x + 1 - o, y + 1], [x + 1, 0, y, 0, Hh, x + 1 - o, y]], slot(t), 1, 1, 1);
+      if ((t = sol(x - 1, y))) q([[x, Hh, y + 1, 0, 0, x + o, y + 1], [x, Hh, y, 1, 0, x + o, y], [x, 0, y, 1, Hh, x + o, y], [x, 0, y + 1, 0, Hh, x + o, y + 1]], slot(t), 1, 1, 1);
+      if ((t = sol(x, y + 1))) q([[x + 1, Hh, y + 1, 0, 0, x + 1, y + 1 - o], [x, Hh, y + 1, 1, 0, x, y + 1 - o], [x, 0, y + 1, 1, Hh, x, y + 1 - o], [x + 1, 0, y + 1, 0, Hh, x + 1, y + 1 - o]], slot(t), .8, .8, 1);
+      if ((t = sol(x, y - 1))) q([[x, Hh, y, 0, 0, x, y + o], [x + 1, Hh, y, 1, 0, x + 1, y + o], [x + 1, 0, y, 1, Hh, x + 1, y + o], [x, 0, y, 0, Hh, x, y + o]], slot(t), .8, .8, 1);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, wbuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); wcount = v.length / 11;
   }
@@ -119,7 +119,7 @@ const GLR = (() => {
     const z = [-f[0], -f[1], -f[2]], y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const V = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
-    const n = .04, fa = 48, fl = 1 / TANV;
+    const n = .04, fa = 60, fl = 1 / TANV;
     const Pm = [fl / aspect, 0, 0, 0, 0, fl, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
     const M = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += Pm[k * 4 + r] * V[c * 4 + k]; M[c * 4 + r] = s; }
@@ -136,7 +136,7 @@ const GLR = (() => {
     const fog = L.C.pal.fog, fogD = L.C.fogD + G.flash * 2, lb = G.flash * .25, fk = 1 + Math.sin(G.t * 11) * .06 + Math.sin(G.t * 23.7) * .04;
     const shake = G.shake ? (Math.random() - .5) * G.shake : 0;
     const yaw = P.a + shake * .05, pitch = opts.title ? 0 : P.pitch + shake * .03;
-    const eye = [P.x, .5 + (opts.title ? 0 : P.bobY / RH * .8) + shake * .04, P.y];
+    const eye = [P.x, (opts.title ? .5 : eyeH() + P.bobY / RH * .8) + shake * .04, P.y];
     const cam = camMVP(eye, yaw, pitch, RW / RH);
 
     gl.viewport(0, 0, RW, RH);
@@ -147,7 +147,7 @@ const GLR = (() => {
 
     // world
     gl.useProgram(W.p); common(W.u);
-    gl.uniform1f(W.u.uGate, .7 + Math.sin(G.t * 4) * .15);
+    gl.uniform1f(W.u.uGate, .7 + Math.sin(G.t * 4) * .15); gl.uniform1f(W.u.uWH, WALLH);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.uniform1i(W.u.uAtlas, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lmTex); gl.uniform1i(W.u.uLM, 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, wbuf);

@@ -52,6 +52,7 @@ function drawCreature(g, kind, L, f) {
   const eyes = (cx, cy, n, sp, r) => { for (let i = 0; i < n; i++) { const x = cx + (i - (n - 1) / 2) * sp; C_(g, x, cy, r * 1.9, css(L.eye, .35)); C_(g, x, cy, r, E); } };
   const horns = (cx, cy, s) => { P_(g, [cx - 4 * s, cy, cx - 10 * s, cy - 10 * s, cx - 2 * s, cy - 3 * s], T); P_(g, [cx + 4 * s, cy, cx + 10 * s, cy - 10 * s, cx + 2 * s, cy - 3 * s], T); };
   const halo = (cx, cy, r) => { g.strokeStyle = T; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, Math.PI * .85, Math.PI * 2.25); g.stroke(); };
+  if (kind === 'hound') return drawHound(g, L, f, bob, atk, B, D, M, T, E, eyes);
   if (L.wings) { const w = atk ? 5 : bob * 2; P_(g, [30, 22, 2, 4 - w, 9, 18, 0, 28, 10, 32, 3, 44, 26, 38], D); P_(g, [34, 22, 62, 4 - w, 55, 18, 64, 28, 54, 32, 61, 44, 38, 38], D); }
   if (L.tail) { g.strokeStyle = D; g.lineWidth = 3; g.beginPath(); g.moveTo(36, 54); g.quadraticCurveTo(60, 62, 57, 40 + bob * 2); g.stroke(); P_(g, [57, 38 + bob * 2, 52, 34, 61, 33], T); }
   switch (kind) {
@@ -112,7 +113,42 @@ function drawCreature(g, kind, L, f) {
   }
 }
 
-function creatureFrames(kind, look) { return [0, 1, 2].map(f => spr(64, 64, g => drawCreature(g, kind, look, f))); }
+function creatureFrames(kind, look) { const w = kind === 'hound' ? 96 : 64; return [0, 1, 2].map(f => spr(w, 64, g => drawCreature(g, kind, look, f))); }
+// A three-headed hound on all fours, seen from the front-quarter so it reads as a dog while it faces you. 96x64.
+function drawHound(g, L, f, bob, atk, B, D, M, T, E, eyes) {
+  const ell = (x, y, rx, ry, c, rot = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 7); g.fill(); };
+  const leg = (x, top, bot, w, c, lift) => { P_(g, [x - w, top, x + w, top, x + w * .8, bot - lift, x - w * .8, bot - lift], c); ell(x, bot - lift - 1, w * 1.25, 2.4, c); for (let k = -1; k <= 1; k++) C_(g, x + k * w * .7, bot - lift + .5, .9, T); };
+  const step = f === 1 ? 2 : 0, lunge = atk ? 3 : 0;
+  // tail, curling up behind the back
+  g.strokeStyle = D; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(70, 24); g.quadraticCurveTo(86, 20, 84 + bob, 5); g.stroke(); P_(g, [84 + bob, 2, 80 + bob, 8, 88 + bob, 8], T);
+  // hind quarters (further away: higher, darker) and hind legs
+  ell(48, 27, 27, 10, M);
+  leg(25, 28, 57, 3.6, D, step); leg(71, 28, 57, 3.6, D, 2 - step);
+  ell(25, 30, 7, 6, D); ell(71, 30, 7, 6, D);
+  // spine ridge
+  for (let i = 0; i < 7; i++) P_(g, [30 + i * 6, 21, 33 + i * 6, 14 + (i % 2) * 2, 36 + i * 6, 21], T);
+  // chest and front legs
+  ell(48, 41, 21, 13, B);
+  ell(48, 45, 11, 8, M);
+  leg(37, 44, 63, 4.6, B, 2 - step); leg(59, 44, 63, 4.6, B, step);
+  // three necks with spiked collars, then three heads
+  const heads = [[48, 21 + lunge, 1], [25, 27 + lunge * .6, .86], [71, 27 + lunge * .6, .86]];
+  g.lineCap = 'round';
+  for (const [hx, hy, s] of heads) { g.strokeStyle = B; g.lineWidth = 9 * s; g.beginPath(); g.moveTo(48 + (hx - 48) * .35, 36); g.lineTo(hx, hy + 5 * s); g.stroke(); }
+  for (const [hx, hy, s] of heads) { const cx = 48 + (hx - 48) * .62, cy = 31 + (hy - 21) * .5; g.strokeStyle = T; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, cy, 5 * s, 2 * s, 0, 0, 7); g.stroke(); }
+  for (const [hx, hy, s] of heads) {
+    P_(g, [hx - 8 * s, hy - 3 * s, hx - 6 * s, hy - 13 * s, hx - 2 * s, hy - 5 * s], D);        // ears
+    P_(g, [hx + 8 * s, hy - 3 * s, hx + 6 * s, hy - 13 * s, hx + 2 * s, hy - 5 * s], D);
+    ell(hx, hy, 8.5 * s, 7.5 * s, B);                                                          // skull
+    if (L.horns) { P_(g, [hx - 4 * s, hy - 5 * s, hx - 7 * s, hy - 11 * s, hx - 2 * s, hy - 6 * s], T); P_(g, [hx + 4 * s, hy - 5 * s, hx + 7 * s, hy - 11 * s, hx + 2 * s, hy - 6 * s], T); }
+    if (atk) {                                                                                 // jaws open
+      ell(hx, hy + 6 * s, 5.5 * s, 4.8 * s, '#3a0606'); ell(hx, hy + 3.5 * s, 5 * s, 2.8 * s, M); ell(hx, hy + 10 * s, 4.6 * s, 2 * s, M);
+      for (let k = -2; k <= 2; k++) { P_(g, [hx + k * 1.8 * s - .8, hy + 5 * s, hx + k * 1.8 * s + .8, hy + 5 * s, hx + k * 1.8 * s, hy + 7.4 * s], '#f0e8d0'); }
+    } else { ell(hx, hy + 4.5 * s, 5 * s, 3.8 * s, M); g.fillStyle = '#2a1608'; g.fillRect(hx - 3 * s, hy + 6.6 * s, 6 * s, 1); }
+    C_(g, hx, hy + 2.6 * s, 1.6 * s, '#120806');                                               // nose
+    eyes(hx, hy - 1.5 * s, 2, 6 * s, 1.2 * s + .3);
+  }
+}
 
 function glowSpr(col, size = 16) {
   return spr(size, size, g => { const h = size / 2, gr = g.createRadialGradient(h, h, 0, h, h, h); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, css(col, 1)); gr.addColorStop(1, css(col, 0)); g.fillStyle = gr; g.fillRect(0, 0, size, size); });

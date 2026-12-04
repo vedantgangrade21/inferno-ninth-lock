@@ -93,7 +93,9 @@ const circleArt = ci => ARTC[ci] || (ARTC[ci] = buildCircleArt(CIRCLES[ci], ci))
 
 // ---------------------------------------------------------------- game state
 const G = { state: 'title', L: null, t: 0, msgT: 0, flash: 0, shake: 0 };
-const P = { x: 0, y: 0, a: 0, hp: 100, maxHp: 100, w: 0, cd: 0, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, iframe: 0, novaCd: 0, bobP: 0, bobY: 0, pitch: 0, kick: 0, muzzle: 0, god: 0, ammo: { ash: 0, ember: 0, star: 0, soul: 0 } };
+const P = { x: 0, y: 0, a: 0, hp: 100, maxHp: 100, w: 0, cd: 0, dashCd: 0, dashT: 0, dvx: 0, dvy: 0, iframe: 0, novaCd: 0, bobP: 0, bobY: 0, pitch: 0, z: 0, vz: 0, kick: 0, muzzle: 0, god: 0, ammo: { ash: 0, ember: 0, star: 0, soul: 0 } };
+const WALLH = 3;                       // wall/ceiling height in world units (tall enough for every boss)
+const eyeH = () => .5 + (G.state === 'title' ? 0 : P.z);
 const K = {}; let mouseDown = false, mouseDX = 0, mouseDY = 0;
 
 const ARCH = {
@@ -207,7 +209,7 @@ function populate(L) {
   [[1.5, 1.5], [11.5, 1.5], [1.5, 11.5], [11.5, 11.5]].forEach(([dx, dy], i) => { L.items.push({ x: b.x + dx, y: b.y + dy, type: i < 2 ? 'heart' : pickupType(rng, true) }); L.decor.push({ x: b.x + dx + (dx < 6 ? -1 : 1) * .6, y: b.y + dy, type: 'brazier' }); });
   [[6.5, .8], [.8, 6.5], [12.2, 6.5], [6.5, 12.2]].forEach(([dx, dy]) => L.decor.push({ x: b.x + dx, y: b.y + dy, type: 'statue' }));
   spawnEnemy(L, C.boss.kind, b.x + 6.5, b.y + 6.5, C.boss, 2, b);
-  L.total = L.enemies.length; P.pitch = 0;
+  L.total = L.enemies.length; P.pitch = 0; P.z = 0; P.vz = 0;
   buildLight(L);
 }
 // baked light: warm pools around braziers and lore tablets (LS sub-cells per tile)
@@ -336,25 +338,25 @@ function fireWeapon(L) {
       const ang = P.a + (Math.random() - .5) * 2 * W.spread, tp = Math.tan(aimPitch() + (Math.random() - .5) * 2 * W.spread);
       const wd = Math.min(rayDist(L, P.x, P.y, ang), flatLimit(tp)), dx = Math.cos(ang), dy = Math.sin(ang);
       let best = null, bd = wd;
-      for (const e of L.enemies) { if (e.dead) continue; const sx = e.x - P.x, sy = e.y - P.y, dep = sx * dx + sy * dy; if (dep <= 0 || dep >= bd) continue; const lat = Math.abs(-sx * dy + sy * dx); if (lat < e.r + .08 && hitsHeight(e, .5 + tp * dep, .12)) { bd = dep; best = e; } }
-      const hx = P.x + dx * (bd - .05), hy = P.y + dy * (bd - .05), hz = clamp(.5 + tp * (bd - .05), .02, .98);
+      for (const e of L.enemies) { if (e.dead) continue; const sx = e.x - P.x, sy = e.y - P.y, dep = sx * dx + sy * dy; if (dep <= 0 || dep >= bd) continue; const lat = Math.abs(-sx * dy + sy * dx); if (lat < e.r + .08 && hitsHeight(e, eyeH() + tp * dep, .12)) { bd = dep; best = e; } }
+      const hx = P.x + dx * (bd - .05), hy = P.y + dy * (bd - .05), hz = clamp(eyeH() + tp * (bd - .05), .02, WALLH - .02);
       if (best) { damageEnemy(L, best, W.dmg); puff(L, hx, hy, [255, 60, 40], 3, hz, 1, .3, .2); }
       else puff(L, hx, hy, W.col, 2, hz, .6, .25, .15);
     }
   } else if (W.kind === 'proj') {
     const pp = aimPitch(), cp = Math.cos(pp);
-    L.projs.push({ x: P.x + Math.cos(P.a) * .3, y: P.y + Math.sin(P.a) * .3, vx: Math.cos(P.a) * 11 * cp, vy: Math.sin(P.a) * 11 * cp, z: .4, vz: Math.sin(pp) * 11, r: .15, from: 'p', dmg: W.dmg, aoe: W.aoe, life: 4, img: ART.glow(W.col), scale: .45 });
+    L.projs.push({ x: P.x + Math.cos(P.a) * .3, y: P.y + Math.sin(P.a) * .3, vx: Math.cos(P.a) * 11 * cp, vy: Math.sin(P.a) * 11 * cp, z: eyeH() - .1, vz: Math.sin(pp) * 11, r: .15, from: 'p', dmg: W.dmg, aoe: W.aoe, life: 4, img: ART.glow(W.col), scale: .45 });
   } else if (W.kind === 'beam') {
     const tp = Math.tan(aimPitch()), wd = Math.min(rayDist(L, P.x, P.y, P.a), flatLimit(tp)), dx = Math.cos(P.a), dy = Math.sin(P.a);
-    for (const e of L.enemies) { if (e.dead) continue; const sx = e.x - P.x, sy = e.y - P.y, dep = sx * dx + sy * dy; if (dep <= 0 || dep > wd) continue; if (Math.abs(-sx * dy + sy * dx) < e.r + .25 && hitsHeight(e, .5 + tp * dep, .3)) damageEnemy(L, e, W.dmg); }
-    for (let d = .5; d < wd; d += .35) L.parts.push({ x: P.x + dx * d, y: P.y + dy * d, z: .42 + tp * d, vx: 0, vy: 0, vz: 0, life: .35, img: ART.glow(W.col), scale: .3, add: 1 });
+    for (const e of L.enemies) { if (e.dead) continue; const sx = e.x - P.x, sy = e.y - P.y, dep = sx * dx + sy * dy; if (dep <= 0 || dep > wd) continue; if (Math.abs(-sx * dy + sy * dx) < e.r + .25 && hitsHeight(e, eyeH() + tp * dep, .3)) damageEnemy(L, e, W.dmg); }
+    for (let d = .5; d < wd; d += .35) L.parts.push({ x: P.x + dx * d, y: P.y + dy * d, z: eyeH() - .08 + tp * d, vx: 0, vy: 0, vz: 0, life: .35, img: ART.glow(W.col), scale: .3, add: 1 });
     G.flash = .6;
   }
 }
 // 3D aim: the software renderer can't show steep pitch, so it aims within the range it draws
 function aimPitch() { return (typeof GLR !== 'undefined' && GLR && !glFail) ? P.pitch : clamp(P.pitch, -.36, .36); }
 // horizontal distance at which a ray from eye height (.5) meets the floor or ceiling
-function flatLimit(tp) { return Math.abs(tp) < 1e-4 ? 1e9 : .5 / Math.abs(tp); }
+function flatLimit(tp) { return Math.abs(tp) < 1e-4 ? 1e9 : (tp < 0 ? eyeH() : WALLH - eyeH()) / Math.abs(tp); }
 function hitsHeight(e, h, tol) { return h >= e.z - tol && h <= e.z + e.scale * .9 + tol; }
 function autoSwitch() { for (let i = WEAPONS.length - 1; i >= 0; i--) if (PROF.w[i] && hasAmmo(i)) { P.w = i; return; } P.w = 0; }
 function hasAmmo(i) { const W = WEAPONS[i]; return !W.ammo || P.ammo[W.ammo] >= (W.use || 1); }
@@ -401,6 +403,40 @@ function updEnemy(L, e, dt) {
   for (const o of L.enemies) { if (o === e || o.dead) continue; const ox = e.x - o.x, oy = e.y - o.y, od = ox * ox + oy * oy; if (od < .4 && od > 1e-4) { mx += ox / od * .06; my += oy / od * .06; } }
   const sp = A.spd * dt; tryMove(L, e, mx * sp, my * sp, e.r);
 }
+// Big bosses look wide but collide with a slimmer body, so they fit through doorways and slide off corners.
+function moveR(e) { return Math.min(e.r, .42); }
+// Walk downhill on the player flow field (8 directions, no corner cutting) up to n cells ahead.
+function flowTarget(L, x, y, n, r = 0) {
+  const f = L.flow, MW = L.MW, MH = L.MH; let cx = x | 0, cy = y | 0; const path = [];
+  for (let k = 0; k < n; k++) {
+    let best = f[cy * MW + cx]; if (best < 0) best = 9999; let nx = -1, ny = -1;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const tx = cx + ox, ty = cy + oy; if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
+      if (ox && oy && (L.map[cy * MW + tx] !== 0 || L.map[ty * MW + cx] !== 0)) continue;
+      const v = f[ty * MW + tx]; if (v >= 0 && v < best) { best = v; nx = tx; ny = ty; }
+    }
+    if (nx < 0) break; cx = nx; cy = ny; path.push([cx + .5, cy + .5]);
+  }
+  if (!path.length) return [cx + .5, cy + .5];
+  // aim at the farthest path cell reachable in a straight line for this body size, so corners are walked around, not into
+  for (let k = path.length - 1; k > 0; k--) if (clearLine(L, x, y, path[k][0], path[k][1], r)) return path[k];
+  return path[0];
+}
+function clearLine(L, x0, y0, x1, y1, r) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / .2); for (let i = 1; i <= n; i++) { const t = i / n; if (blocked(L, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r)) return false; } return true; }
+// Move, and if the way is blocked try angled directions so the body slides around obstacles instead of freezing.
+function steer(L, e, mx, my, step) {
+  const r = moveR(e), ox = e.x, oy = e.y;
+  tryMove(L, e, mx * step, my * step, r);
+  if (Math.hypot(e.x - ox, e.y - oy) >= step * .5) return;
+  // score detours by progress toward the goal, not raw distance, so a blocked boss never flip-flops away from it
+  let best = (e.x - ox) * mx + (e.y - oy) * my, bx = e.x, by = e.y;
+  for (const da of [.6, -.6, 1.2, -1.2, 1.9, -1.9]) {
+    const c = Math.cos(da), sn = Math.sin(da), t = { x: ox, y: oy };
+    tryMove(L, t, (mx * c - my * sn) * step, (mx * sn + my * c) * step, r);
+    const sc = (t.x - ox) * mx + (t.y - oy) * my - Math.abs(da) * 1e-4; if (sc > best + 1e-5) { best = sc; bx = t.x; by = t.y; }
+  }
+  e.x = bx; e.y = by;
+}
 function updBoss(L, e, dt, dx, dy, d) {
   const B = e.B, ps = DIFF[SET.diff].ps, ph = e.hp < e.maxHp * .5 ? 2 : 1;
   if (ph === 2 && !e.p2) { e.p2 = 1; sfx('roar'); G.shake = .5; showMsg(`${B.name} rages.`, 2); }
@@ -409,7 +445,7 @@ function updBoss(L, e, dt, dx, dy, d) {
     while (e.spAcc > .075) { e.spAcc -= .075; e.spA += .41 * e.spDir; for (let k = 0; k < arms; k++) fireE(L, e, e.spA + k * TAU / arms, B.pspd * .7 * ps); }
   }
   if (e.chargeT > 0) {
-    e.chargeT -= dt; const hit = tryMove(L, e, e.cvx * dt, e.cvy * dt, e.r);
+    e.chargeT -= dt; const hit = tryMove(L, e, e.cvx * dt, e.cvy * dt, moveR(e));
     if (!e.chHit && d < e.r + .45) { e.chHit = 1; hurtPlayer(e.pdmg * 2); }
     if (hit) { e.chargeT = 0; G.shake = .4; sfx('boom'); for (let i = 0; i < 12; i++) fireE(L, e, i / 12 * TAU, B.pspd * .6 * ps); }
     return;
@@ -417,14 +453,16 @@ function updBoss(L, e, dt, dx, dy, d) {
   if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) bossAttack(L, e, e.next, ph); return; }
   const ang = Math.atan2(dy, dx), pref = e.type === 'wisp' ? 5.5 : 4.5;
   let mx, my;
-  if (e.see) { const k = d > pref ? 1 : -.5; mx = Math.cos(ang) * k + Math.cos(ang + Math.PI / 2) * e.orbit * .8; my = Math.sin(ang) * k + Math.sin(ang + Math.PI / 2) * e.orbit * .8; }
+  e.pathT = (e.pathT || 0) - dt;
+  if (e.see && e.pathT <= 0) { const k = d > pref ? 1 : -.5; mx = Math.cos(ang) * k + Math.cos(ang + Math.PI / 2) * e.orbit * .8; my = Math.sin(ang) * k + Math.sin(ang + Math.PI / 2) * e.orbit * .8; }
   else {
-    const f = L.flow, MW = L.MW, cx = e.x | 0, cy = e.y | 0; let best = f[cy * MW + cx], bx = cx + .5, by = cy + .5; if (best < 0) best = 9999;
-    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = f[(cy + oy) * MW + cx + ox]; if (v >= 0 && v < best) { best = v; bx = cx + ox + .5; by = cy + oy + .5; } }
-    mx = bx - e.x; my = by - e.y; const m = Math.hypot(mx, my) || 1; mx /= m; my /= m;
+    const t = flowTarget(L, e.x, e.y, 4, moveR(e)); mx = t[0] - e.x; my = t[1] - e.y; const m = Math.hypot(mx, my) || 1; mx /= m; my /= m;
   }
   e.orbitT -= dt; if (e.orbitT <= 0) { e.orbitT = 1.5 + Math.random() * 2.5; e.orbit = -e.orbit; }
-  tryMove(L, e, mx * B.spd * dt, my * B.spd * dt, e.r);
+  steer(L, e, mx, my, B.spd * dt);
+  // stuck watchdog: if a second of walking moved us almost nowhere while still far from the player, path around instead of pushing at the wall
+  e.chkT = (e.chkT || 0) - dt;
+  if (e.chkT <= 0) { if (e.cx0 !== undefined && Math.hypot(e.x - e.cx0, e.y - e.cy0) < .45 && d > 2.5) e.pathT = 2.5; e.cx0 = e.x; e.cy0 = e.y; e.chkT = 1; }
   if (e.type === 'wisp') e.z = (B.z || 0) + Math.sin(e.anim * 2) * .1;
   if (e.cd <= 0 && (e.see || d < 7)) {
     const list = ph === 2 ? B.atk2 : B.atk; let pick = list[(Math.random() * list.length) | 0]; if (pick === e.last && list.length > 1) pick = list[(list.indexOf(pick) + 1) % list.length];
@@ -476,6 +514,8 @@ function update(dt) {
   P.a += mouseDX * SET.sens * .00045; mouseDX = 0;
   P.pitch = clamp(P.pitch - mouseDY * SET.sens * .00045, -1.5, 1.5); mouseDY = 0;
   if (K.PageUp) P.pitch = Math.min(1.5, P.pitch + 1.8 * dt); if (K.PageDown) P.pitch = Math.max(-1.5, P.pitch - 1.8 * dt); if (K.End) P.pitch = 0;
+  if (K.Space && P.z <= 0 && P.vz <= 0) { P.vz = 4.6; sfx('dash'); }
+  if (P.z > 0 || P.vz > 0) { P.vz -= 13 * dt; P.z += P.vz * dt; if (P.z <= 0) { P.z = 0; P.vz = 0; } }
   if (K.ArrowLeft) P.a -= 2.6 * dt; if (K.ArrowRight) P.a += 2.6 * dt;
   let mx = Math.cos(P.a) * fw - Math.sin(P.a) * st, my = Math.sin(P.a) * fw + Math.cos(P.a) * st; const ml = Math.hypot(mx, my);
   if (ml > 0) { mx /= ml; my /= ml; }
@@ -504,8 +544,8 @@ function update(dt) {
     if (p.dead) continue;
     if (p.homing) { const ta = Math.atan2(P.y - p.y, P.x - p.x); let ca = Math.atan2(p.vy, p.vx); ca += clamp(wrapA(ta - ca), -p.homing * dt, p.homing * dt); const s = Math.hypot(p.vx, p.vy); p.vx = Math.cos(ca) * s; p.vy = Math.sin(ca) * s; }
     p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.vz) p.z += p.vz * dt;
-    if (solidAt(L, p.x, p.y) || p.life <= 0 || (p.vz && (p.z < 0 || p.z > 1))) { if (p.vz) p.z = clamp(p.z, .05, .95); p.dead = true; if (p.aoe) explode(L, p); else puff(L, p.x - p.vx * dt, p.y - p.vy * dt, p.from === 'e' ? L.C.pal.proj : [255, 200, 120], 3, p.z, 1, .3, .18); continue; }
-    if (p.from === 'e') { if (Math.hypot(p.x - P.x, p.y - P.y) < .26 + p.r) { p.dead = true; hurtPlayer(p.dmg); } }
+    if (solidAt(L, p.x, p.y) || p.life <= 0 || (p.vz && (p.z < 0 || p.z > WALLH))) { if (p.vz) p.z = clamp(p.z, .05, WALLH - .05); p.dead = true; if (p.aoe) explode(L, p); else puff(L, p.x - p.vx * dt, p.y - p.vy * dt, p.from === 'e' ? L.C.pal.proj : [255, 200, 120], 3, p.z, 1, .3, .18); continue; }
+    if (p.from === 'e') { if (Math.hypot(p.x - P.x, p.y - P.y) < .26 + p.r && Math.abs(p.z - (P.z + .45)) < .55) { p.dead = true; hurtPlayer(p.dmg); } }
     else for (const e of L.enemies) {
       if (e.dead || (p.hitSet && p.hitSet.has(e))) continue;
       if (Math.hypot(p.x - e.x, p.y - e.y) < e.r + p.r && (!p.vz || hitsHeight(e, p.z, .25))) { if (p.aoe) { p.dead = true; explode(L, p); } else { damageEnemy(L, e, p.dmg); if (p.pierce) p.hitSet.add(e); else p.dead = true; } if (p.dead) break; }
@@ -513,7 +553,7 @@ function update(dt) {
   }
   if (L.projs.length > 60) L.projs = L.projs.filter(p => !p.dead);
   // --- marks (telegraphed blasts)
-  for (const m of L.marks) { m.t -= dt; if (m.t <= 0 && !m.done) { m.done = 1; puff(L, m.x, m.y, [255, 90, 40], 14, .1, 3, .6, .35); sfx('boom'); if (Math.hypot(P.x - m.x, P.y - m.y) < m.r) hurtPlayer(m.dmg); } }
+  for (const m of L.marks) { m.t -= dt; if (m.t <= 0 && !m.done) { m.done = 1; puff(L, m.x, m.y, [255, 90, 40], 14, .1, 3, .6, .35); sfx('boom'); if (Math.hypot(P.x - m.x, P.y - m.y) < m.r && P.z < .25) hurtPlayer(m.dmg); } }
   L.marks = L.marks.filter(m => !m.done);
   // --- particles
   for (const p of L.parts) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= 3 * dt; if (p.z < 0) { p.z = 0; p.vz = 0; } }
@@ -591,7 +631,7 @@ function render(camOverride) {
   const pa = P.a + (G.shake ? (Math.random() - .5) * G.shake * .05 : 0);
   const dx = Math.cos(pa), dy = Math.sin(pa), plx = -dy * FOVK, ply = dx * FOVK;
   const hz = ((H >> 1) + (camOverride || G.state === 'title' ? 0 : clamp(P.pitch, -.36, .36) * H) + (P.bobY || 0) + (G.shake ? (Math.random() - .5) * G.shake * 8 : 0)) | 0;
-  const px = P.x, py = P.y, lb = G.flash * .25;
+  const px = P.x, py = P.y, lb = G.flash * .25, EH = eyeH();
   const LM = L.light, LR = LM.r, LG = LM.g, LBl = LM.b, LLW = LM.LW, LN = LM.N, fk = 1 + Math.sin(G.t * 11) * .06 + Math.sin(G.t * 23.7) * .04;
   const lit = (x, y) => { if (x < 0 || y < 0) return -1; const i = ((y * LS) | 0) * LLW + ((x * LS) | 0); return i < LN ? i : -1; };
   // floor + ceiling
@@ -599,7 +639,7 @@ function render(camOverride) {
   for (let y = 0; y < H; y++) {
     const isF = y > hz, p = isF ? y - hz : hz - y, row = y * W;
     if (p === 0) { const c = 0xff000000 | (fb << 16) | (fg << 8) | fr; for (let x = 0; x < W; x++) buf[row + x] = c; continue; }
-    const rd = (H * .5) / p, sx = rd * (rx1 - rx0) / W, sy = rd * (ry1 - ry0) / W;
+    const rd = (H * (isF ? EH : WALLH - EH)) / p, sx = rd * (rx1 - rx0) / W, sy = rd * (ry1 - ry0) / W;
     let fx = px + rd * rx0, fy = py + rd * ry0;
     let t = 1.1 - rd / fogD + lb; t = t < 0 ? 0 : t > 1 ? 1 : t; if (!isF) t *= .75;
     const tex = isF ? FT : CT, it = 1 - t, fR = fr * it, fG = fg * it, fB = fb * it, lmul = isF ? 1 : .55;
@@ -622,14 +662,14 @@ function render(camOverride) {
     const pd = Math.max(.02, side === 0 ? sdx - ddx : sdy - ddy); ZB[x] = pd;
     let wx = side === 0 ? py + pd * rdy : px + pd * rdx; wx -= Math.floor(wx);
     let tx = (wx * 64) | 0; if (side === 0 && rdx > 0) tx = 63 - tx; if (side === 1 && rdy < 0) tx = 63 - tx;
-    const lh = H / pd, y0 = (hz - lh / 2) | 0, y1 = (hz + lh / 2) | 0, tex = T[tile] || T[1], step = 64 / lh;
+    const lh = H / pd, y0 = (hz - (WALLH - EH) * lh) | 0, y1 = (hz + EH * lh) | 0, tex = T[tile] || T[1], step = 64 / lh, TB = 64 * WALLH - 12;
     const ys = y0 < 0 ? 0 : y0, ye = y1 >= H ? H - 1 : y1;
-    let tp = (ys - hz + lh / 2) * step;
+    let tp = (ys - hz + (WALLH - EH) * lh) * step;
     let t = 1.1 - pd / fogD + lb; t = t < 0 ? 0 : t > 1 ? 1 : t; if (side) t *= .8;
     if (tile === 9) t = Math.max(t, .7 + Math.sin(G.t * 4) * .15);
     const it = 1 - t, fR = fr * it, fG = fg * it, fB = fb * it, li = lit(px + rdx * (pd - .03), py + rdy * (pd - .03));
     const lw = (.35 + .65 * t) * fk * (side ? .8 : 1), kR = t + (li < 0 ? 0 : LR[li] * lw), kG = t + (li < 0 ? 0 : LG[li] * lw), kB = t + (li < 0 ? 0 : LBl[li] * lw);
-    for (let y = ys; y <= ye; y++) { const c = tex[((tp | 0) & 63) * 64 + tx], ao = tp > 52 ? 1 - (tp - 52) * .028 : tp < 4 ? .8 + tp * .05 : 1; tp += step; let r = (c & 255) * kR * ao + fR, g = ((c >> 8) & 255) * kG * ao + fG, b = ((c >> 16) & 255) * kB * ao + fB; buf[y * W + x] = 0xff000000 | ((b > 255 ? 255 : b) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r); }
+    for (let y = ys; y <= ye; y++) { const c = tex[((tp | 0) & 63) * 64 + tx], ao = tp > TB ? 1 - (tp - TB) * .028 : tp < 4 ? .8 + tp * .05 : 1; tp += step; let r = (c & 255) * kR * ao + fR, g = ((c >> 8) & 255) * kG * ao + fG, b = ((c >> 16) & 255) * kB * ao + fB; buf[y * W + x] = 0xff000000 | ((b > 255 ? 255 : b) << 16) | ((g > 255 ? 255 : g) << 8) | (r > 255 ? 255 : r); }
   }
   // sprites
   const list = SPRL; list.length = 0;
@@ -640,7 +680,7 @@ function render(camOverride) {
   for (const s of list) {
     const img = s.img, dep = s.dep, scrX = half * (1 + s.lat / (FOVK * dep)), unit = H / dep;
     const sh = unit * s.scale, sw = sh * img.w / img.h, left = scrX - sw / 2;
-    const bottom = hz + unit / 2 - s.z * unit, top = bottom - sh;
+    const bottom = hz + unit * EH - s.z * unit, top = bottom - sh;
     const x0 = Math.max(0, left | 0), x1 = Math.min(W - 1, (scrX + sw / 2) | 0); if (x1 < 0 || x0 >= W) continue;
     const yA = Math.max(0, top | 0), yB = Math.min(H - 1, bottom | 0);
     let t = s.emis ? 1 : 1.1 - dep / fogD + lb; t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -723,10 +763,10 @@ function titleScreen() {
   setState('title'); unlockPointer(); stopDrone();
   G.L = genLevel(Math.min(PROF.ci, 8), 99); G.titleA = 0;
   const cont = PROF.started ? `<button data-a="continue">Continue · ${ORD[Math.min(PROF.ci, 8)]} Circle</button>` : '';
-  const ends = Object.keys(PROF.endings).length;
+  const ends = ENDINGS.filter(x => PROF.endings[x.key]).length;
   screen(`<div class="title"><div class="logo">INFERNO</div><div class="logo2">THE NINTH LOCK</div>
   <div class="menu">${cont}<button data-a="new">${PROF.started ? 'Begin a New Descent' : 'Begin the Descent'}</button><button data-a="codex">Codex (${Object.keys(PROF.codex).length}/27)</button><button data-a="settings">Settings</button><button data-a="controls">Controls</button></div>
-  ${ends ? `<div class="ends">Endings witnessed: ${ends}/3</div>` : ''}
+  ${ends ? `<div class="ends">Endings witnessed: ${ends}/${ENDINGS.length}</div>` : ''}
   <div class="disc">${SETTING_LINE}</div></div>`, 'clear');
 }
 function story(paras, btn, act, cls = '') {
@@ -774,7 +814,7 @@ function ending(i) {
   const E = ENDINGS[i]; PROF.endings[E.key] = 1; PROF.ci = 0; PROF.started = 0; saveProf();
   screen(`<div class="story ending"><div class="cname">${E.title}</div>${E.text.map((p, k) => `<p style="animation-delay:${.8 + k * 1.3}s">${p}</p>`).join('')}
   <p class="epi" style="animation-delay:${.8 + E.text.length * 1.3 + .6}s">${EPILOGUE}</p>
-  <div class="credits" style="animation-delay:${.8 + E.text.length * 1.3 + 1.6}s">INFERNO: THE NINTH LOCK<br><span>${SETTING_LINE}</span><br>Endings witnessed ${Object.keys(PROF.endings).length}/3</div>
+  <div class="credits" style="animation-delay:${.8 + E.text.length * 1.3 + 1.6}s">INFERNO: THE NINTH LOCK<br><span>${SETTING_LINE}</span><br>Endings witnessed ${ENDINGS.filter(x => PROF.endings[x.key]).length}/${ENDINGS.length}</div>
   <button data-a="title" style="animation-delay:${.8 + E.text.length * 1.3 + 2.4}s">Return</button></div>`);
 }
 function die() {
@@ -812,7 +852,7 @@ function controls(back) {
   screen(`<div class="settings"><div class="cname">Controls</div><table class="ctl">
   <tr><td>W A S D / Arrows</td><td>Move · turn</td></tr><tr><td>Mouse</td><td>Look around and up/down (click the screen to capture)</td></tr><tr><td>PgUp / PgDn · End</td><td>Look up / down · recentre view</td></tr>
   <tr><td>Left click</td><td>Fire</td></tr><tr><td>1 – 5 / Wheel</td><td>Change weapon</td></tr>
-  <tr><td>Shift</td><td>Dash (after the Second Lock)</td></tr><tr><td>Q</td><td>Wrath Nova (after the Fifth Lock)</td></tr>
+  <tr><td>Space</td><td>Jump (hop over boss shots and floor blasts)</td></tr><tr><td>Shift</td><td>Dash (after the Second Lock)</td></tr><tr><td>Q</td><td>Wrath Nova (after the Fifth Lock)</td></tr>
   <tr><td>Tab</td><td>Map: small / large / off</td></tr><tr><td>Esc / P</td><td>Pause</td></tr></table>
   <p class="dim">Each circle: find and slay its two Wardens to break the Seal, face the circle's lord in the arena beyond, then claim the Lock. Tablets of lore glow gold; they hold three accounts of your Fall.</p>
   <button data-a="${back}">Back</button></div>`);
@@ -843,6 +883,7 @@ ov.addEventListener('input', ev => { const s = ev.target.dataset.s; if (!s) retu
 
 // ---------------------------------------------------------------- input
 addEventListener('keydown', e => {
+  if (e.code === 'Space' && G.state === 'play') e.preventDefault();
   if (e.code === 'Tab') { e.preventDefault(); if (G.state === 'play') mmMode = (mmMode + 1) % 3; return; }
   K[e.code] = true;
   if (G.state === 'play') {
