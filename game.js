@@ -276,6 +276,7 @@ const inRect = (r, x, y, m = 0) => x >= r.x + m && x < r.x + r.w - m && y >= r.y
 function puff(L, x, y, col, n = 6, z = .4, spd = 1.5, life = .5, size = .25) {
   for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = Math.random() * spd; L.parts.push({ x, y, z: z + Math.random() * .2, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: Math.random() * 1.5, life: life * (.6 + Math.random() * .6), img: ART.glow(col), scale: size * (.6 + Math.random() * .8), add: 1 }); }
 }
+function say(name, line, dur = 5.5) { if (!line) return; const el = $('say'); el.innerHTML = `<div class="sn">${name}</div><div class="sl">${line}</div>`; el.classList.add('show'); G.sayT = dur; }
 function showMsg(t, dur = 2.5) { const el = $('msg'); el.textContent = t; el.style.opacity = 1; G.msgT = dur; }
 function card(name, title, line) { const el = $('card'); el.innerHTML = `<div class="cn">${name}</div><div class="ct">${title}</div>${line ? `<div class="cl">${line}</div>` : ''}`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
 function lorePanel(it) {
@@ -316,7 +317,7 @@ function killEnemy(L, e) {
     if (!L.enemies.some(o => o.tier === 1 && !o.dead)) openGate(L);
   } else {
     L.bossDead = true; L.bossActive = false; $('bossbar').classList.remove('show');
-    card(e.B.name, 'is broken', e.B.death);
+    card(e.B.name, 'is broken'); say(e.B.name, e.B.death);
     L.enemies.forEach(o => { if (!o.dead && o.summoned) { o.dead = true; puff(L, o.x, o.y, L.C.pal.acc, 8); } });
     L.projs.forEach(p => { if (p.from === 'e') p.dead = true; });
     L.items.push({ x: e.x, y: e.y, type: 'lock' });
@@ -480,8 +481,8 @@ function bossAttack(L, e, name, ph) {
     case 'spiral': e.spiralT = ph === 2 ? 2.2 : 1.6; e.spA = ang; e.spDir = Math.random() < .5 ? 1 : -1; e.spAcc = 0; break;
     case 'charge': e.chargeT = .75; e.chHit = 0; { const s = B.spd * 3.5 + 6; e.cvx = Math.cos(ang) * s; e.cvy = Math.sin(ang) * s; } sfx('roar'); break;
     case 'summon': {
-      const n = ph === 2 ? 3 : 2;
-      for (let i = 0; i < n && L.summoned < 6; i++) { const a = Math.random() * TAU, x = e.x + Math.cos(a) * 1.5, y = e.y + Math.sin(a) * 1.5; if (blocked(L, x, y, .3)) continue; const t = L.C.types[(Math.random() * L.C.types.length) | 0], m = spawnEnemy(L, t, x, y); m.state = 'chase'; m.summoned = 1; L.summoned++; puff(L, x, y, L.C.pal.acc, 10, .4, 2); }
+      const n = e.tier === 2 ? (ph === 2 ? 2 : 1) : 1, cap = e.tier === 2 ? 3 : 2;
+      for (let i = 0; i < n && L.summoned < cap; i++) { const a = Math.random() * TAU, x = e.x + Math.cos(a) * 1.5, y = e.y + Math.sin(a) * 1.5; if (blocked(L, x, y, .3)) continue; const t = L.C.types[(Math.random() * L.C.types.length) | 0], m = spawnEnemy(L, t, x, y); m.state = 'chase'; m.summoned = 1; L.summoned++; puff(L, x, y, L.C.pal.acc, 10, .4, 2); }
       break;
     }
     case 'homing': { for (let i = -1; i <= 1; i++) fireE(L, e, ang + i * .7, 3.4 * ps, { homing: 1.6, life: 4.5, scale: .45, r: .18 }); break; }
@@ -568,11 +569,12 @@ function update(dt) {
   if (L.gateOpen && !L.bossActive && !L.bossDead && inRect(L.boss, P.x, P.y, 1.2)) {
     L.bossActive = true; L.gates.forEach(i => L.map[i] = 9);
     const b = L.enemies.find(e => e.tier === 2); if (b) { b.state = 'chase'; b.cd = 2; }
-    card(L.C.boss.name, L.C.boss.title, L.C.boss.intro); sfx('roar'); G.shake = .8; $('bossbar').classList.add('show');
+    card(L.C.boss.name, L.C.boss.title); say(L.C.boss.name, L.C.boss.intro); sfx('roar'); G.shake = .8; $('bossbar').classList.add('show');
   }
   // timers
   G.flash = Math.max(0, G.flash - dt * 3); G.shake = Math.max(0, G.shake - dt); G.hurt = Math.max(0, (G.hurt || 0) - dt * 1.4);
   if (G.msgT > 0) { G.msgT -= dt; if (G.msgT <= 0) $('msg').style.opacity = 0; }
+  if (G.sayT > 0) { G.sayT -= dt; if (G.sayT <= 0) $('say').classList.remove('show'); }
 }
 function explode(L, p) {
   sfx('boom'); G.shake = .3; puff(L, p.x, p.y, [255, 180, 60], 26, .3, 4, .7, .45);
@@ -786,6 +788,7 @@ function startCircle(ci) {
   G.hurt = 0; G.flash = 0; G.shake = 0; setState('ready');
 }
 function beginPlay() {
+  $("say").classList.remove("show"); G.sayT = 0;
   hideScreen(); $('hud').style.display = 'block'; setState('play'); lockPointer(); drone(G.L.C.drone);
   showMsg(`${G.L.C.name}. Find and unmake the two Wardens of the Seal.`, 4);
 }

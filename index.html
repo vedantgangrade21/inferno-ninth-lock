@@ -38,6 +38,10 @@
   #bbn { font-size:clamp(12px,1.5vw,19px); letter-spacing:.12em; color:#ffd8b0; text-shadow:0 2px 4px #000; font-variant:small-caps; }
   #bbw { height:9px; margin-top:4px; background:rgba(0,0,0,.7); border:1px solid #6a2a10; }
   #bbf { height:100%; background:linear-gradient(90deg,#7a1004,#ff6a1a,#ffd06a); width:100%; transition:width .1s; }
+  #say { position:absolute; left:50%; bottom:17%; transform:translateX(-50%); width:max-content; max-width:72%; text-align:center; background:rgba(12,5,3,.78); border:1px solid #6a3a1c; border-radius:3px; padding:.55em 1.2em .65em; opacity:0; transition:opacity .5s; pointer-events:none; }
+  #say.show { opacity:1; }
+  #say .sn { font-size:clamp(10px,1.1vw,14px); color:#e0a85c; letter-spacing:.22em; text-transform:uppercase; margin-bottom:.25em; }
+  #say .sl { font-size:clamp(14px,1.7vw,22px); color:#fff0dc; font-style:italic; text-shadow:0 2px 4px #000; }
   #card { position:absolute; left:0; right:0; top:24%; text-align:center; opacity:0; text-shadow:0 3px 8px #000; padding:0 8%; }
   #card.show { animation:card 6s ease forwards; }
   @keyframes card { 0%{opacity:0; transform:scale(1.08);} 10%{opacity:1; transform:scale(1);} 80%{opacity:1;} 100%{opacity:0;} }
@@ -109,6 +113,7 @@
     <div id="card"></div>
     <div id="lore"></div>
     <div id="msg"></div>
+    <div id="say"></div>
     <div class="bar" id="lb"><div id="hpn">100</div><div id="hpw"><div id="hpb"></div></div><div id="abil"></div></div>
     <div class="bar" id="rb"><div id="am">∞</div><div id="wn"></div><div id="wl"></div></div>
     <div id="fps"></div>
